@@ -42,15 +42,17 @@ done
 echo "$serial booted"
 adb install -t app/build/outputs/apk/debug/app-debug.apk
 adb shell cmd connectivity airplane-mode enable
+adb shell settings get global airplane_mode_on | tr -d '\r' | grep -Fx 1
 adb shell am start -W -n io.github.brainage04.maidex/.MainActivity
 mkdir build-proof
 page_timeout_seconds=60
 snapshot() {
     local end=$((SECONDS+page_timeout_seconds))
     while true; do
+        adb shell rm -f /sdcard/view.xml
         adb shell uiautomator dump /sdcard/view.xml
-        adb exec-out cat /sdcard/view.xml > "build-proof/$1.xml"
-        if grep -Fq "${3:-text}=\"$2\"" "build-proof/$1.xml"; then break; fi
+        if adb exec-out cat /sdcard/view.xml > "build-proof/$1.xml" &&
+            grep -Fq "${3:-text}=\"$2\"" "build-proof/$1.xml"; then break; fi
         if ((SECONDS >= end)); then echo "Timed out waiting for $2" >&2; exit 1; fi
     done
     adb exec-out screencap -p > "build-proof/$1.png"
@@ -65,7 +67,7 @@ tap() {
 }
 snapshot catalog Search
 require catalog MaiDex
-require catalog Search
+grep -Eq ' text="Lv[0-9]' build-proof/catalog.xml || { echo 'No chart rows' >&2; exit 1; }
 open_page() {
     tap "$1" 'Open navigation menu' content-desc
     snapshot "$2-menu" 'Class Battle guides'
@@ -75,11 +77,16 @@ open_page() {
 }
 open_page catalog courses 'Dan courses' 'Open Dan course source' content-desc
 adb shell input keyevent BACK
-snapshot back Search
+snapshot back 'Open navigation menu' content-desc
+require back Search
 open_page back settings Settings Theme
 adb shell input keyevent BACK
-snapshot returned Search
+snapshot returned 'Open navigation menu' content-desc
+require returned Search
 open_page returned about 'About MaiDex' Songs
 require about 'Offline catalog'
-require about Charts
+for label in Songs Charts; do
+    grep -oE ' text="[^"]+"' build-proof/about.xml | grep -B1 -Fx " text=\"$label\"" |
+        grep -Eq '^ text="[1-9][0-9]*"$' || { echo "Missing positive $label count" >&2; exit 1; }
+done
 echo 'Verified catalog, Dan courses, theme settings and About'
