@@ -542,48 +542,64 @@ class CatalogRepository(private val context: Context) {
                 c.level_value, c.internal_level, c.note_designer,
                 c.note_designer_romanized, c.tap_count, c.hold_count, c.slide_count,
                 c.touch_count, c.break_count, c.total_count, c.region_jp,
-                c.region_intl, c.region_usa, c.region_cn, c.version, c.is_special
+                c.region_intl, c.region_usa, c.region_cn, c.version, c.is_special,
+                c.song_id
             FROM charts c
             JOIN songs s ON s.id = c.song_id
         """.trimIndent()
-        val songSearchMetadata = HashMap<String, SongSearchMetadata>(2_048)
+        val songRows = HashMap<Long, SongRow>(2_048)
         val designerSearchableTexts = HashMap<String, String>(256)
         return database.rawQuery(sql, null).use { cursor ->
             buildList(cursor.count) {
                 while (cursor.moveToNext()) {
-                    add(cursor.toSongChart(songSearchMetadata, designerSearchableTexts))
+                    add(cursor.toSongChart(songRows, designerSearchableTexts))
                 }
             }
         }
     }
 
-    private fun Cursor.toSongChart(
-        songSearchMetadata: MutableMap<String, SongSearchMetadata>,
-        designerSearchableTexts: MutableMap<String, String>,
-    ): SongChart {
+    private fun Cursor.toSongRow(): SongRow {
         val sourceSongId = getString(2)
         val title = getString(4)
         val titleRomanized = getString(5)
         val titleAliases = getString(6)
         val artist = getString(7)
         val artistRomanized = getString(8)
+        return SongRow(
+            sourceSongId = sourceSongId,
+            category = getString(3),
+            title = title,
+            titleRomanized = titleRomanized,
+            titleAliases = titleAliases,
+            artist = artist,
+            artistRomanized = artistRomanized,
+            bpm = nullableInt(9),
+            imageUrl = getString(10),
+            songVersion = getString(11),
+            releaseDate = nullableString(12),
+            comment = nullableString(13),
+            searchableText = normalizeSearch(
+                listOf(
+                    title,
+                    titleRomanized,
+                    titleAliases.replace('\u001e', ' '),
+                    artist,
+                    artistRomanized,
+                ).joinToString(" "),
+            ),
+            artistSearchText = normalizeSearch("$artist $artistRomanized"),
+            titleSortKey = title.lowercase(java.util.Locale.ROOT),
+            unlockInfo = UnlockMetadata.forSong(sourceSongId),
+        )
+    }
+
+    private fun Cursor.toSongChart(
+        songRows: MutableMap<Long, SongRow>,
+        designerSearchableTexts: MutableMap<String, String>,
+    ): SongChart {
+        val song = songRows.getOrPut(getLong(33)) { toSongRow() }
         val noteDesigner = nullableString(19)
         val noteDesignerRomanized = getString(20)
-        val songSearch = songSearchMetadata.getOrPut(sourceSongId) {
-            SongSearchMetadata(
-                searchableText = normalizeSearch(
-                    listOf(
-                        title,
-                        titleRomanized,
-                        titleAliases.replace('\u001e', ' '),
-                        artist,
-                        artistRomanized,
-                    ).joinToString(" "),
-                ),
-                artistSearchText = normalizeSearch("$artist $artistRomanized"),
-                titleSortKey = title.lowercase(java.util.Locale.ROOT),
-            )
-        }
         val designerSearchableText =
             if (noteDesigner.isNullOrBlank() && noteDesignerRomanized.isBlank()) {
                 ""
@@ -597,18 +613,18 @@ class CatalogRepository(private val context: Context) {
         return SongChart(
             id = getLong(0),
             chartKey = getString(1),
-            sourceSongId = sourceSongId,
-            category = getString(3),
-            title = title,
-            titleRomanized = titleRomanized,
-            titleAliases = titleAliases,
-            artist = artist,
-            artistRomanized = artistRomanized,
-            bpm = nullableInt(9),
-            imageUrl = getString(10),
-            songVersion = getString(11),
-            releaseDate = nullableString(12),
-            comment = nullableString(13),
+            sourceSongId = song.sourceSongId,
+            category = song.category,
+            title = song.title,
+            titleRomanized = song.titleRomanized,
+            titleAliases = song.titleAliases,
+            artist = song.artist,
+            artistRomanized = song.artistRomanized,
+            bpm = song.bpm,
+            imageUrl = song.imageUrl,
+            songVersion = song.songVersion,
+            releaseDate = song.releaseDate,
+            comment = song.comment,
             type = getString(14),
             difficulty = getString(15),
             level = nullableString(16),
@@ -632,11 +648,11 @@ class CatalogRepository(private val context: Context) {
             ),
             chartVersion = nullableString(31),
             isSpecial = getInt(32) == 1,
-            unlockInfo = UnlockMetadata.forSong(sourceSongId),
-            searchableText = songSearch.searchableText + designerSearchableText,
-            artistSearchText = songSearch.artistSearchText,
+            unlockInfo = song.unlockInfo,
+            searchableText = song.searchableText + designerSearchableText,
+            artistSearchText = song.artistSearchText,
             designerSearchText = designerSearchableText,
-            titleSortKey = songSearch.titleSortKey,
+            titleSortKey = song.titleSortKey,
         )
     }
 
@@ -683,10 +699,23 @@ class CatalogRepository(private val context: Context) {
         val CATALOG_LOCK = Any()
     }
 }
-private data class SongSearchMetadata(
+private class SongRow(
+    val sourceSongId: String,
+    val category: String,
+    val title: String,
+    val titleRomanized: String,
+    val titleAliases: String,
+    val artist: String,
+    val artistRomanized: String,
+    val bpm: Int?,
+    val imageUrl: String,
+    val songVersion: String,
+    val releaseDate: String?,
+    val comment: String?,
     val searchableText: String,
     val artistSearchText: String,
     val titleSortKey: String,
+    val unlockInfo: List<SongUnlockInfo>,
 )
 
 private data class SongEnrichment(
