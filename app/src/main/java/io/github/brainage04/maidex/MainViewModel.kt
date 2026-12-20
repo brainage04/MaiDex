@@ -1,6 +1,8 @@
 package io.github.brainage04.maidex
 
 import android.app.Application
+import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.brainage04.maidex.data.AccountRegion
@@ -147,6 +149,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (loaded == null) {
             CatalogUiState(isLoading = failure == null, error = failure)
         } else {
+            val filterStart = SystemClock.elapsedRealtimeNanos()
             val visible = filterAndSort(
                 loaded.charts,
                 activeFilters,
@@ -154,6 +157,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 activeSorting.order,
                 player.scores,
             )
+            Log.i(PERF_TAG, "filter_compute_ms=${(SystemClock.elapsedRealtimeNanos() - filterStart) / 1e6} visible=${visible.size}")
             val newVersions = loaded.newVersions
             CatalogUiState(
                 charts = visible,
@@ -202,7 +206,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val loadStart = SystemClock.elapsedRealtimeNanos()
                     val loaded = repository.load()
+                    Log.i(PERF_TAG, "catalog_load_ms=${(SystemClock.elapsedRealtimeNanos() - loadStart) / 1e6} charts=${loaded.charts.size}")
                     LoadedCatalog(
                         charts = loaded.charts,
                         options = loaded.options,
@@ -228,7 +234,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         reloadTrackingData()
     }
 
+    @Volatile
+    internal var searchStartNanos = 0L
+
     fun setSearch(value: String) {
+        searchStartNanos = SystemClock.elapsedRealtimeNanos()
         filters.value = filters.value.copy(search = value)
     }
 
@@ -528,6 +538,8 @@ sealed interface ImportStatus {
     data class Failure(val message: String) : ImportStatus
 }
 
+
+internal const val PERF_TAG = "MaiDexPerf"
 
 internal fun filterAndSort(
     charts: List<SongChart>,

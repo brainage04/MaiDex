@@ -8,7 +8,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.brainage04.maidex.ui.MaiDexApp
@@ -33,6 +40,18 @@ class MainActivity : ComponentActivity() {
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
+            }
+            LaunchedEffect(Unit) {
+                viewModel.uiState.first { !it.isLoading }
+                withFrameNanos { }
+                reportFullyDrawn()
+                viewModel.uiState.distinctUntilChangedBy { it.charts }.drop(1).collect {
+                    withFrameNanos { }
+                    val start = viewModel.searchStartNanos
+                    if (start != 0L) {
+                        Log.i(PERF_TAG, "search_to_frame_ms=${(SystemClock.elapsedRealtimeNanos() - start) / 1e6}")
+                    }
+                }
             }
             MaiDexTheme(darkTheme = darkTheme) {
                 MaiDexApp(viewModel)
