@@ -22,6 +22,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class CatalogRepository(private val context: Context) {
@@ -547,15 +550,48 @@ class CatalogRepository(private val context: Context) {
             FROM charts c
             JOIN songs s ON s.id = c.song_id
         """.trimIndent()
-        val songRows = HashMap<Long, SongRow>(2_048)
-        val designerSearchableTexts = HashMap<String, String>(256)
-        return database.rawQuery(sql, null).use { cursor ->
-            buildList(cursor.count) {
-                while (cursor.moveToNext()) {
-                    add(cursor.toSongChart(songRows, designerSearchableTexts))
+        val ranges = songIdRanges(database)
+        val songRows = ConcurrentHashMap<Long, SongRow>(2_048)
+        val designerSearchableTexts = ConcurrentHashMap<String, String>(256)
+        fun readRange(range: LongRange): List<SongChart> =
+            database.rawQuery(
+                "$sql WHERE c.song_id >= ? AND c.song_id <= ? ORDER BY c.song_id, c.id",
+                arrayOf(range.first.toString(), range.last.toString()),
+            ).use { cursor ->
+                buildList(cursor.count) {
+                    while (cursor.moveToNext()) {
+                        add(cursor.toSongChart(songRows, designerSearchableTexts))
+                    }
                 }
             }
+        if (ranges.size == 1) return readRange(ranges.single())
+        val pool = Executors.newFixedThreadPool(ranges.size)
+        try {
+            return ranges.map { range -> pool.submit<List<SongChart>> { readRange(range) } }
+                .flatMap { future ->
+                    try {
+                        future.get()
+                    } catch (failure: ExecutionException) {
+                        // Callers recover from SQLiteException, so rethrow the worker's own failure.
+                        throw failure.cause ?: failure
+                    }
+                }
+        } finally {
+            pool.shutdown()
         }
+    }
+
+    /** Splits the charts' song ids into one contiguous range per CPU (at most [MAX_LOAD_THREADS]). */
+    private fun songIdRanges(database: SQLiteDatabase): List<LongRange> {
+        val (low, high) = database.rawQuery("SELECT MIN(song_id), MAX(song_id) FROM charts", null).use {
+            if (!it.moveToFirst() || it.isNull(0)) return listOf(0L..0L)
+            it.getLong(0) to it.getLong(1)
+        }
+        val parts = Runtime.getRuntime().availableProcessors().coerceIn(1, MAX_LOAD_THREADS)
+        val span = high - low + 1
+        return (0 until parts).map { part ->
+            (low + span * part / parts)..(low + span * (part + 1) / parts - 1)
+        }.filter { !it.isEmpty() }
     }
 
     private fun Cursor.toSongRow(): SongRow {
@@ -594,10 +630,10 @@ class CatalogRepository(private val context: Context) {
     }
 
     private fun Cursor.toSongChart(
-        songRows: MutableMap<Long, SongRow>,
-        designerSearchableTexts: MutableMap<String, String>,
+        songRows: ConcurrentHashMap<Long, SongRow>,
+        designerSearchableTexts: ConcurrentHashMap<String, String>,
     ): SongChart {
-        val song = songRows.getOrPut(getLong(33)) { toSongRow() }
+        val song = songRows.computeIfAbsent(getLong(33)) { toSongRow() }
         val noteDesigner = nullableString(19)
         val noteDesignerRomanized = getString(20)
         val designerSearchableText =
@@ -605,7 +641,7 @@ class CatalogRepository(private val context: Context) {
                 ""
             } else {
                 val designerKey = "${noteDesigner.orEmpty()}\u001f$noteDesignerRomanized"
-                designerSearchableTexts.getOrPut(designerKey) {
+                designerSearchableTexts.computeIfAbsent(designerKey) {
                     normalizeSearch("${noteDesigner.orEmpty()} $noteDesignerRomanized")
                 }
             }
@@ -695,6 +731,7 @@ class CatalogRepository(private val context: Context) {
         const val PREF_SOURCE_ETAG = "source_etag"
         const val PREF_LAST_CHECKED_AT = "last_checked_at"
 
+        const val MAX_LOAD_THREADS = 4
         const val MAX_SOURCE_BYTES = 32L * 1024L * 1024L
         val CATALOG_LOCK = Any()
     }
