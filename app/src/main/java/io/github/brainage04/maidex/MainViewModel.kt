@@ -629,12 +629,24 @@ internal fun sortCharts(
         emptyMap()
     }
     val comparator: Comparator<SongChart> = when (sort) {
+        // Primitive keys: the generic compareBy builders box a Double per comparison, which dominates
+        // sorting the whole catalog.
         ChartSort.LEVEL -> if (ascending) {
-            compareBy<SongChart> { it.effectiveLevel ?: Double.POSITIVE_INFINITY }
-                .thenBy { it.titleSortKey }
+            Comparator { a, b ->
+                val byLevel = java.lang.Double.compare(
+                    a.effectiveLevel ?: Double.POSITIVE_INFINITY,
+                    b.effectiveLevel ?: Double.POSITIVE_INFINITY,
+                )
+                if (byLevel != 0) byLevel else a.titleSortKey.compareTo(b.titleSortKey)
+            }
         } else {
-            compareByDescending<SongChart> { it.effectiveLevel ?: Double.NEGATIVE_INFINITY }
-                .thenBy { it.titleSortKey }
+            Comparator { a, b ->
+                val byLevel = java.lang.Double.compare(
+                    b.effectiveLevel ?: Double.NEGATIVE_INFINITY,
+                    a.effectiveLevel ?: Double.NEGATIVE_INFINITY,
+                )
+                if (byLevel != 0) byLevel else a.titleSortKey.compareTo(b.titleSortKey)
+            }
         }
         ChartSort.TITLE -> if (ascending) {
             compareBy<SongChart> { it.titleSortKey }
