@@ -56,6 +56,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = CatalogRepository(application)
     private val userRepository = UserDataRepository(application)
     private val dxClient by lazy(LazyThreadSafetyMode.NONE) { MaimaiDxClient() }
+    private val sortedCharts = SortedChartsCache()
     private val snapshot = MutableStateFlow<LoadedCatalog?>(null)
     private val filters = MutableStateFlow(ChartFilters())
     private val sorting = MutableStateFlow(Sorting())
@@ -150,11 +151,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             CatalogUiState(isLoading = failure == null, error = failure)
         } else {
             val filterStart = SystemClock.elapsedRealtimeNanos()
-            val visible = filterAndSort(
-                loaded.charts,
+            val visible = filterCharts(
+                sortedCharts.get(loaded.charts, activeSorting.field, activeSorting.order, player.scores),
                 activeFilters,
-                activeSorting.field,
-                activeSorting.order,
                 player.scores,
             )
             Log.i(PERF_TAG, "filter_compute_ms=${(SystemClock.elapsedRealtimeNanos() - filterStart) / 1e6} visible=${visible.size}")
@@ -547,6 +546,38 @@ internal fun filterAndSort(
     sort: ChartSort,
     sortOrder: SortOrder,
     scores: Map<String, UserScore>,
+): List<SongChart> = sortCharts(filterCharts(charts, filters, scores), sort, sortOrder, scores)
+
+/** Keeps the full catalog sorted for the current sort, so a search keystroke only filters. */
+internal class SortedChartsCache {
+    private var source: List<SongChart>? = null
+    private var sort: ChartSort? = null
+    private var sortOrder: SortOrder? = null
+    private var scores: Map<String, UserScore>? = null
+    private var sorted: List<SongChart> = emptyList()
+
+    @Synchronized
+    fun get(
+        charts: List<SongChart>,
+        sort: ChartSort,
+        sortOrder: SortOrder,
+        scores: Map<String, UserScore>,
+    ): List<SongChart> {
+        if (source !== charts || this.sort != sort || this.sortOrder != sortOrder || this.scores !== scores) {
+            sorted = sortCharts(charts, sort, sortOrder, scores)
+            source = charts
+            this.sort = sort
+            this.sortOrder = sortOrder
+            this.scores = scores
+        }
+        return sorted
+    }
+}
+
+internal fun filterCharts(
+    charts: List<SongChart>,
+    filters: ChartFilters,
+    scores: Map<String, UserScore>,
 ): List<SongChart> {
     val query = normalizeSearch(filters.search)
     val artist = normalizeSearch(filters.artist)
@@ -576,11 +607,19 @@ internal fun filterAndSort(
             (filters.comboMedals.isEmpty() || score(chart)?.comboMedal in filters.comboMedals) &&
             (filters.syncMedals.isEmpty() || score(chart)?.syncMedal in filters.syncMedals)
     }.toList()
+    return filtered
+}
 
+internal fun sortCharts(
+    charts: List<SongChart>,
+    sort: ChartSort,
+    sortOrder: SortOrder,
+    scores: Map<String, UserScore>,
+): List<SongChart> {
     val ascending = sortOrder == SortOrder.ASCENDING
     val ratingValues = if (sort == ChartSort.RATING) {
         buildMap {
-            filtered.forEach { chart ->
+            charts.forEach { chart ->
                 scores[chart.chartKey]
                     ?.let { current -> RatingCalculator.chartRating(chart, current) }
                     ?.let { rating -> put(chart.chartKey, rating) }
@@ -649,5 +688,5 @@ internal fun filterAndSort(
                 .thenBy { it.titleSortKey }
         }
     }
-    return filtered.sortedWith(comparator)
+    return charts.sortedWith(comparator)
 }

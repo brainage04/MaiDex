@@ -64,6 +64,38 @@ class CatalogControlsTest {
     }
 
     @Test
+    fun `cached sort then filter matches filtering then sorting for every sort and order`() {
+        val tied = listOf(
+            chart(5, "Tie", constant = 13.0),
+            chart(6, "Tie", constant = 13.0),
+            chart(7, "Other", constant = 13.0),
+        )
+        val all = charts + tied
+        val scores = mapOf(
+            knownLow.chartKey to score(knownLow, 2_000),
+            tied[1].chartKey to score(tied[1], 500),
+        )
+        val cache = SortedChartsCache()
+        val filtersList = listOf(
+            ChartFilters(),
+            ChartFilters(showUtage = false),
+            ChartFilters(search = "ti"),
+            ChartFilters(search = "known", showUtage = false),
+        )
+        for (sort in ChartSort.entries) {
+            for (order in SortOrder.entries) {
+                for (filters in filtersList) {
+                    assertEquals(
+                        "$sort $order ${filters.search}",
+                        filterAndSort(all, filters, sort, order, scores).map(SongChart::id),
+                        filterCharts(cache.get(all, sort, order, scores), filters, scores).map(SongChart::id),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `UTAGE visibility toggle excludes every UTAGE chart`() {
         assertEquals(
             listOf("Known high", "Known low", "Unknown"),
