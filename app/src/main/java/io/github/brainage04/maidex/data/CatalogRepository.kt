@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
-import android.os.Process
 import io.github.brainage04.maidex.BuildConfig
 import android.util.JsonReader
 import android.util.JsonToken
@@ -566,12 +565,7 @@ class CatalogRepository(private val context: Context) {
                 }
             }
         if (ranges.size == 1) return readRange(ranges.single())
-        val pool = Executors.newFixedThreadPool(ranges.size) { task ->
-            Thread {
-                Process.setThreadPriority(LOAD_THREAD_PRIORITY)
-                task.run()
-            }
-        }
+        val pool = Executors.newFixedThreadPool(ranges.size)
         try {
             return ranges.map { range -> pool.submit<List<SongChart>> { readRange(range) } }
                 .flatMap { future ->
@@ -738,7 +732,6 @@ class CatalogRepository(private val context: Context) {
         const val PREF_LAST_CHECKED_AT = "last_checked_at"
 
         const val MAX_LOAD_THREADS = 4
-        const val LOAD_THREAD_PRIORITY = 4
         const val MAX_SOURCE_BYTES = 32L * 1024L * 1024L
         val CATALOG_LOCK = Any()
     }
