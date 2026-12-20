@@ -64,6 +64,7 @@ android {
             }
         }
         release {
+            providers.gradleProperty("maidex.idSuffix").orNull?.let { applicationIdSuffix = it }
             if (signing != null) {
                 signingConfig = signingConfigs.getByName("project")
             }
