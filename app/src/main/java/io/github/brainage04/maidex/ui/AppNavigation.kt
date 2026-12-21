@@ -149,7 +149,7 @@ fun SecondaryScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.uiTag("secondary", "back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -216,12 +216,12 @@ fun GuideSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().uiTag("guide", "search"),
         singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
+                IconButton(onClick = { onValueChange("") }, modifier = Modifier.uiTag("guide", "clear-search")) {
                     Icon(Icons.Default.Clear, contentDescription = "Clear search")
                 }
             }
