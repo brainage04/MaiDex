@@ -161,6 +161,7 @@ internal fun AutoSignInCard(
     }
     if (confirmForget) {
         AlertDialog(
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { confirmForget = false },
             title = { Text("Forget credentials?") },
             text = { Text("Your saved SEGA ID and password are deleted from this device and automatic sign-in is turned off.") },
@@ -190,14 +191,15 @@ private fun CredentialsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         SecondaryScreen(
+            modifier = Modifier.exposeTags(),
             title = "SEGA ID sign-in",
             onBack = onDismiss,
         ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .padding(padding)
+                    .verticalScroll(rememberScrollState())
                     .imePadding()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

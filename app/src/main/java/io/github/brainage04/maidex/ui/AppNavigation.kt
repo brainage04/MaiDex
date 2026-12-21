@@ -208,6 +208,7 @@ fun EmptyState(
 /** Search field shared by the guide screens. */
 @Composable
 fun GuideSearchField(
+    screen: String,
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -216,12 +217,12 @@ fun GuideSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().uiTag("guide", "search"),
+        modifier = modifier.fillMaxWidth().uiTag(screen, "search"),
         singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }, modifier = Modifier.uiTag("guide", "clear-search")) {
+                IconButton(onClick = { onValueChange("") }, modifier = Modifier.uiTag(screen, "clear-search")) {
                     Icon(Icons.Default.Clear, contentDescription = "Clear search")
                 }
             }

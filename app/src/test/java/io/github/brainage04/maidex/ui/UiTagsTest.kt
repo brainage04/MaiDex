@@ -1,6 +1,7 @@
 package io.github.brainage04.maidex.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,5 +19,14 @@ class UiTagsTest {
         val id = uiTagId("filters", "chip", "Our Fighting|dx|master")
         assertEquals("maidex.filters.chip.Our_Fighting_dx_master", id)
         assertTrue(tagPattern.matches(id))
+    }
+
+    @Test
+    fun `different non-ASCII labels never share an id`() {
+        val a = uiTagId("filters", "chip", "Version:舞")
+        val b = uiTagId("filters", "chip", "Version:華")
+        assertNotEquals(a, b)
+        assertEquals("maidex.filters.chip.Version:_u821e_", a)
+        assertTrue(tagPattern.matches(a))
     }
 }

@@ -1,6 +1,8 @@
 package io.github.brainage04.maidex.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +59,6 @@ class JacketCatalog(context: Context) {
 
     fun fullRequest(context: Context, url: String): ImageRequest = ImageRequest.Builder(context)
         .data(url)
-        .placeholderMemoryCacheKey(cacheKey(url))
         .build()
 }
 
@@ -76,17 +77,20 @@ internal fun JacketImage(url: String, contentDescription: String?, modifier: Mod
     )
 }
 
-/** The detail screen's full-size jacket; the list thumbnail shows until it has loaded. */
+/** The detail screen's full-size jacket drawn over the list thumbnail, which stays visible until the full image loads and when it cannot load. */
 @Composable
 internal fun FullJacketImage(url: String, contentDescription: String?, modifier: Modifier) {
     val context = LocalContext.current
     val request = remember(url) { context.jackets.fullRequest(context, url) }
-    AsyncImage(
-        model = request,
-        contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = ContentScale.Crop,
-    )
+    Box(modifier) {
+        JacketImage(url, contentDescription = null, modifier = Modifier.fillMaxSize())
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+    }
 }
 
 /** Keeps the jackets of the items within [JACKET_PREFETCH_ITEMS] of the first visible one decoded in memory. */

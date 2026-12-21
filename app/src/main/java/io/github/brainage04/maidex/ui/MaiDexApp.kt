@@ -248,7 +248,7 @@ fun MaiDexApp(viewModel: MainViewModel) {
     }
     val openChart: (SongChart) -> Unit = { chart -> backStack.push(AppScreen.ChartDetail(chart.chartKey)) }
 
-    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+    Box(Modifier.fillMaxSize().exposeTags()) {
         when (val screen = backStack.top) {
             null -> screenStates.SaveableStateProvider("catalog") {
                 // Back closes an open drawer instead of leaving the app.
@@ -647,8 +647,8 @@ private fun AboutScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -730,8 +730,8 @@ private fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
         ) {
             Text(
@@ -1044,7 +1044,7 @@ private fun SortMenu(
                 )
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.exposeTags()) {
             ChartSort.entries.forEach { option ->
                 DropdownMenuItem(
                     modifier = Modifier.uiTag("catalog", "sort-option", option.name),
@@ -1081,6 +1081,7 @@ private fun ConstantAvailabilityMenu(
         }
         DropdownMenu(
             expanded = expanded,
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { expanded = false },
         ) {
             ConstantAvailability.entries.forEach { option ->
@@ -1254,6 +1255,8 @@ private fun ChartCard(
             }
             chart.unlockInfo.forEach { info ->
                 UnlockTileInfo(
+                    screen = "catalog",
+                    chartId = chart.id.toString(),
                     info = info,
                     onOpenGuide = info.guideEntryId?.let { entryId ->
                         { onUnlockGuide(entryId) }
@@ -1394,6 +1397,8 @@ private fun SongTitleIdentity(
 
 @Composable
 private fun UnlockTileInfo(
+    screen: String,
+    chartId: String,
     info: SongUnlockInfo,
     onOpenGuide: (() -> Unit)?,
 ) {
@@ -1401,7 +1406,7 @@ private fun UnlockTileInfo(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onOpenGuide != null) Modifier.uiTag("chart-detail", "unlock-tile").clickable(onClick = onOpenGuide) else Modifier),
+            .then(if (onOpenGuide != null) Modifier.uiTag(screen, "unlock-tile", chartId).clickable(onClick = onOpenGuide) else Modifier),
         color = MaterialTheme.colorScheme.tertiaryContainer,
         shape = RoundedCornerShape(8.dp),
     ) {
@@ -1595,12 +1600,14 @@ private fun DanGuideScreen(
             item(key = "controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GuideSearchField(
+                        screen = "dan",
                         value = query,
                         onValueChange = { query = it },
                         placeholder = "Course or song in $version",
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LabeledDropdown(
+                            screen = "dan",
                             label = "Version",
                             value = version,
                             options = DanCourseMetadata.versions,
@@ -1609,6 +1616,7 @@ private fun DanGuideScreen(
                             modifier = Modifier.weight(1f),
                         )
                         LabeledDropdown(
+                            screen = "dan",
                             label = "Region",
                             value = region,
                             options = AccountRegion.entries,
@@ -1667,6 +1675,7 @@ private fun danGroupLabel(group: DanCourseGroup): String = when (group) {
 
 @Composable
 private fun <T> LabeledDropdown(
+    screen: String,
     label: String,
     value: T,
     options: List<T>,
@@ -1680,7 +1689,7 @@ private fun <T> LabeledDropdown(
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth().uiTag("dan", "dropdown", label),
+                modifier = Modifier.fillMaxWidth().uiTag(screen, "dropdown", label),
                 shape = RoundedCornerShape(6.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
             ) {
@@ -1695,11 +1704,12 @@ private fun <T> LabeledDropdown(
             }
             DropdownMenu(
                 expanded = expanded,
+                modifier = Modifier.exposeTags(),
                 onDismissRequest = { expanded = false },
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
-                        modifier = Modifier.uiTag("dan", "dropdown-option", optionLabel(option)),
+                        modifier = Modifier.uiTag(screen, "dropdown-option", "$label:${optionLabel(option)}"),
                         text = { Text(optionLabel(option)) },
                         onClick = {
                             onSelect(option)
@@ -1974,6 +1984,7 @@ private fun UnlockGuideScreen(
         ) {
             item(key = "search") {
                 GuideSearchField(
+                    screen = "guide",
                     value = query,
                     onValueChange = { query = it },
                     placeholder = if (isChiho) "Area or unlock song" else "Version, Gift Song or boss song",
@@ -2220,7 +2231,7 @@ private fun UnlockGuideEntryCard(
             if (!isChiho && milestones.isNotEmpty()) {
                 TextButton(
                     onClick = { showMilestones = !showMilestones },
-                    modifier = Modifier.fillMaxWidth().uiTag("guide", "milestones-toggle"),
+                    modifier = Modifier.fillMaxWidth().uiTag("guide", "milestones-toggle", entry.id),
                 ) {
                     Text(
                         if (showMilestones) {
@@ -2434,7 +2445,7 @@ private fun FilterScreen(
                 maxBpm = ""
                 draftSort = ChartSort.LEVEL
                 draftSortOrder = SortOrder.DESCENDING
-            }) { Text("Reset") }
+            }, modifier = Modifier.uiTag("filters", "reset")) { Text("Reset") }
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
@@ -2489,8 +2500,9 @@ private fun FilterScreen(
                             TextButton(onClick = {
                                 showSavePreset = false
                                 presetName = ""
-                            }) { Text("Cancel") }
+                            }, modifier = Modifier.uiTag("filters", "save-preset-cancel")) { Text("Cancel") }
                             Button(
+                                modifier = Modifier.uiTag("filters", "save-preset-confirm"),
                                 enabled = presetName.isNotBlank(),
                                 onClick = {
                                     onSavePreset(
@@ -2515,6 +2527,7 @@ private fun FilterScreen(
             item(key = "sort") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabeledDropdown(
+                        screen = "filters",
                         label = "Sort",
                         value = draftSort,
                         options = ChartSort.entries,
@@ -2522,6 +2535,7 @@ private fun FilterScreen(
                         onSelect = { draftSort = it },
                     )
                     LabeledDropdown(
+                        screen = "filters",
                         label = "Sort order",
                         value = draftSortOrder,
                         options = SortOrder.entries,
@@ -2712,6 +2726,7 @@ private fun FilterPresetMenu(
         }
         DropdownMenu(
             expanded = expanded,
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { expanded = false },
         ) {
             presets.forEach { preset ->
@@ -2799,7 +2814,7 @@ private fun <T> MultiSelectSection(
                     onClick = {
                         onChange(if (option in selected) selected - option else selected + option)
                     },
-                    modifier = Modifier.uiTag("filters", "chip", label(option)),
+                    modifier = Modifier.uiTag("filters", "chip", "$title:${label(option)}"),
                     label = { Text(label(option)) },
                 )
             }
@@ -2837,8 +2852,8 @@ private fun AccountScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(
@@ -3527,8 +3542,8 @@ private fun PlayCountHistoryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -3662,7 +3677,7 @@ private fun BestScoreRow(
     val modifier = if (chart == null) {
         Modifier
     } else {
-        Modifier.uiTag("score-stats", "best-score", chart.id.toString()).clickable { onChart(chart) }
+        Modifier.uiTag("score-stats", "best-score", "${best.metric.name}:${chart.id}").clickable { onChart(chart) }
     }
     Row(
         modifier = modifier
@@ -3735,7 +3750,7 @@ private fun MedalTableCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .uiTag("score-stats", "medal-table")
+                    .uiTag("score-stats", "medal-table", table.title)
                     .clickable { onExpandedChange(!expanded) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
