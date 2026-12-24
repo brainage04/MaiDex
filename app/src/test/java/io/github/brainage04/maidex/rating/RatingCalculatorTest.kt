@@ -28,6 +28,14 @@ class RatingCalculatorTest {
     }
 
     @Test
+    fun `exact integer rating product is not floored down by floating error`() {
+        // 15.2 * 12.0 * 93.75 / 100 == 171 exactly, but the Double product is 170.99999999999997.
+        assertEquals(171, RatingCalculator.chartRating(12.0, 93.75, false))
+        // 9.6 * 1.5 * 62.5 / 100 == 9 exactly, but the Double product is 8.999999999999998.
+        assertEquals(9, RatingCalculator.chartRating(1.5, 62.5, false))
+    }
+
+    @Test
     fun `all perfect adds exactly one rating`() {
         val ordinary = RatingCalculator.chartRating(14.0, 100.5, false)
         val allPerfect = RatingCalculator.chartRating(14.0, 100.5, true)

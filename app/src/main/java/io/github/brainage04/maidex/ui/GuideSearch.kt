@@ -75,7 +75,18 @@ internal fun guideSongChart(
     scores: Map<String, UserScore>,
     level: String? = null,
 ): SongChart? {
-    val songCharts = charts.filter { it.sourceSongId == songTitle || it.title == songTitle }
+    val exactCharts = charts.filter { it.sourceSongId == songTitle || it.title == songTitle }
+    val songCharts = exactCharts.ifEmpty {
+        // Boss titles may carry a "(DX)"/"(STD)" suffix or differ in punctuation/width from
+        // catalog titles (e.g. "MSSPlanet" vs "M.S.S.Planet"); progress matching on the
+        // guide screen already normalises these, so chart lookup must too.
+        val key = guideSongKey(songTitle)
+        if (key.isEmpty()) {
+            emptyList()
+        } else {
+            charts.filter { guideSongKey(it.sourceSongId) == key || guideSongKey(it.title) == key }
+        }
+    }
     if (songCharts.isEmpty()) return null
     if (level != null) {
         songCharts
@@ -92,3 +103,8 @@ internal fun guideSongChart(
         .maxByOrNull { if (it.type == "dx") 1 else 0 }
         ?: songCharts.maxByOrNull { it.levelValue ?: 0.0 }
 }
+
+private fun guideSongKey(value: String): String =
+    normalizeSearch(value)
+        .removeSuffix("dx")
+        .removeSuffix("std")
