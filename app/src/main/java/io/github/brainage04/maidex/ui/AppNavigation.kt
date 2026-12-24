@@ -149,7 +149,7 @@ fun SecondaryScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.uiTag("secondary", "back")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -208,6 +208,7 @@ fun EmptyState(
 /** Search field shared by the guide screens. */
 @Composable
 fun GuideSearchField(
+    screen: String,
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
@@ -216,12 +217,12 @@ fun GuideSearchField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().uiTag(screen, "search"),
         singleLine = true,
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
+                IconButton(onClick = { onValueChange("") }, modifier = Modifier.uiTag(screen, "clear-search")) {
                     Icon(Icons.Default.Clear, contentDescription = "Clear search")
                 }
             }

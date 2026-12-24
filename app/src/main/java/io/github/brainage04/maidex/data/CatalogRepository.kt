@@ -24,6 +24,9 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
+/** Where the catalog's cover art is served from; the bundled jacket thumbnails are named after these files. */
+internal const val COVER_IMAGE_BASE_URL = "https://dp4p6x0xfi5o9.cloudfront.net/maimai/img/cover"
+
 class CatalogRepository(private val context: Context) {
     private val databaseFile = File(context.filesDir, "catalog-${BuildConfig.VERSION_CODE}.db")
     private val updatePreferences =
@@ -675,7 +678,7 @@ class CatalogRepository(private val context: Context) {
 
     private companion object {
         const val SOURCE_URL = "https://dp4p6x0xfi5o9.cloudfront.net/maimai/data.json"
-        const val IMAGE_BASE_URL = "https://dp4p6x0xfi5o9.cloudfront.net/maimai/img/cover"
+        const val IMAGE_BASE_URL = COVER_IMAGE_BASE_URL
         const val PREF_SOURCE_ETAG = "source_etag"
         const val PREF_LAST_CHECKED_AT = "last_checked_at"
 

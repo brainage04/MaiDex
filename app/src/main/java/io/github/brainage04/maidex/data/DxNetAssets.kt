@@ -40,13 +40,6 @@ internal object DxNetAssets {
         SyncMedal.FDX_PLUS -> "$IMAGE_ROOT/music_icon_fsdp.png?ver=$ASSET_VERSION"
     }
 
-    fun chartTypeIconUrl(type: String): String = when (type.lowercase()) {
-        "dx" -> "$IMAGE_ROOT/music_dx.png?ver=$ASSET_VERSION"
-        "std" -> "$IMAGE_ROOT/music_standard.png?ver=$ASSET_VERSION"
-        else -> ""
-    }
-
-
     fun dxStarIconUrl(stars: Int): String =
         stars.takeIf { it in 1..5 }
             ?.let { "$IMAGE_ROOT/playlog/dxstar_$it.png?ver=$ASSET_VERSION" }

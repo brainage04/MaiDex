@@ -88,8 +88,6 @@ class UnlockAndDxScoreTest {
         assertTrue(DxNetAssets.gradeIconUrl(Grade.SSS_PLUS).contains("music_icon_sssp.png"))
         assertTrue(DxNetAssets.comboIconUrl(ComboMedal.AP_PLUS).contains("music_icon_app.png"))
         assertTrue(DxNetAssets.syncIconUrl(SyncMedal.FDX_PLUS).contains("music_icon_fsdp.png"))
-        assertTrue(DxNetAssets.chartTypeIconUrl("DX").contains("music_dx.png"))
-        assertTrue(DxNetAssets.chartTypeIconUrl("STD").contains("music_standard.png"))
         assertTrue(DxNetAssets.dxStarIconUrl(5).contains("playlog/dxstar_5.png"))
         assertEquals("", DxNetAssets.dxStarIconUrl(0))
     }
