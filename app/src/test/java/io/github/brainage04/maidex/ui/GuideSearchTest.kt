@@ -124,20 +124,25 @@ class GuideSearchTest {
     }
 
     @Test
-    fun `guide song chart matches boss titles with type suffix or punctuation differences`() {
-        // Class Battle boss titles use forms like "Grip & Break down !! (STD)" and
-        // "WARNING×WARNING×WARNING(DX)" while catalog titles drop the suffix; other boss
-        // titles differ only in punctuation ("MSSPlanet" vs "M.S.S.Planet"). Progress
-        // matching already normalises these, so chart lookup must too.
-        val gripStd = chart("Grip & Break down !!", type = "std", difficulty = "master", level = "13")
-        val warningDx = chart("WARNING×WARNING×WARNING", type = "dx", difficulty = "master", level = "11+")
-        val mss = chart("M.S.S.Planet", type = "std", difficulty = "master", level = "12")
-        val charts = listOf(gripStd, warningDx, mss)
+    fun `guide song chart opens the chart type a boss title names`() {
+        val std = chart("Grip & Break down !!", type = "std", difficulty = "master", level = "13")
+        val dx = chart("Grip & Break down !!", type = "dx", difficulty = "master", level = "13")
+        val index = GuideChartIndex(listOf(std, dx))
+        fun open(title: String, scores: Map<String, UserScore> = emptyMap()) = guideSongChart(title, index[title], scores, level = "13")
 
-        assertEquals(gripStd, guideSongChart("Grip & Break down !! (STD)", charts, emptyMap()))
-        assertEquals(warningDx, guideSongChart("WARNING×WARNING×WARNING(DX)", charts, emptyMap()))
-        assertEquals(mss, guideSongChart("MSSPlanet", charts, emptyMap()))
-        assertEquals(gripStd, guideSongChart("Grip & Break down !! (STD)", charts, emptyMap(), level = "13"))
+        assertEquals(std, open("Grip & Break down !! (STD)"))
+        assertEquals(dx, open("Grip & Break down !!(DX)"))
+        assertEquals(dx, open("Grip & Break down !!"))
+        assertEquals(std, open("Grip & Break down !! (STD)", mapOf(dx.chartKey to score(dx.chartKey))))
+    }
+
+    @Test
+    fun `guide song chart ignores punctuation differences`() {
+        val mss = chart("M.S.S.Planet", type = "std", difficulty = "master", level = "12")
+        val index = GuideChartIndex(listOf(mss, chart("Other")))
+
+        assertEquals(mss, guideSongChart("MSSPlanet", index["MSSPlanet"], emptyMap()))
+        assertNull(guideSongChart("!!", index["!!"], emptyMap()))
     }
 
     @Test

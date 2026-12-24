@@ -1931,6 +1931,7 @@ private fun UnlockGuideScreen(
     val romanizedTitles = remember(charts) {
         charts.asSequence().associate { it.sourceSongId to it.titleRomanized }
     }
+    val guideCharts = remember(charts) { GuideChartIndex(charts) }
     val (bestScoresBySong, bestScoresBySongAndLevel) = remember(charts, scores) {
         val bySong = mutableMapOf<String, UserScore>()
         val bySongAndLevel = mutableMapOf<String, UserScore>()
@@ -1960,7 +1961,7 @@ private fun UnlockGuideScreen(
     val currentClassVersion = ClassBattleMetadata.byVersion.keys.firstOrNull()
     val isChiho = section == UnlockGuideSection.CHIHOS
     val chartFor: (String, String?) -> SongChart? = { title, level ->
-        guideSongChart(title, charts, scores, level)
+        guideSongChart(title, guideCharts[title], scores, level)
     }
 
     SecondaryScreen(
