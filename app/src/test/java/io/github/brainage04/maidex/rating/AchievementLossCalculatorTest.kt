@@ -88,5 +88,27 @@ class AchievementLossCalculatorTest {
         assertEquals(0.1618238459, loss.minimum, 0.0000000001)
         assertEquals(loss.minimum, loss.maximum, 0.0)
     }
+    @Test
+    fun `achievement resolves break great when displayed achievement is truncated`() {
+        // Same play as above with one extra Tap Great: the true achievement is 100.3816718588,
+        // which DX NET displays truncated to 4dp as 100.3816 (0.0000718588 above the display).
+        // The truncated display must still resolve the single low Break Great uniquely.
+        val daredevil = NoteCounts(690, 69, 68, 78, 99, 1_004)
+        val judgments = JudgmentTable(
+            tap = JudgeCounts(criticalPerfect = 492, perfect = 182, great = 11, good = 2, miss = 3),
+            hold = JudgeCounts(criticalPerfect = 58, perfect = 11),
+            slide = JudgeCounts(criticalPerfect = 67, great = 1),
+            touch = JudgeCounts(criticalPerfect = 78),
+            breakNotes = JudgeCounts(criticalPerfect = 86, perfect = 12, great = 1),
+        )
+
+        val loss = AchievementLossCalculator
+            .groupedJudgmentLosses(daredevil, judgments, achievement = 100.3816)
+            .single { it.noteType == "Break" }
+            .great
+
+        assertEquals(0.1618238459, loss.minimum, 0.0000000001)
+        assertEquals(loss.minimum, loss.maximum, 0.0)
+    }
 
 }

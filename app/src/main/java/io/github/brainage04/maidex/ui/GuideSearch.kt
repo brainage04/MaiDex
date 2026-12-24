@@ -8,6 +8,7 @@ import io.github.brainage04.maidex.data.SongChart
 import io.github.brainage04.maidex.data.UnlockGuideEntry
 import io.github.brainage04.maidex.data.UserScore
 import io.github.brainage04.maidex.data.normalizeSearch
+import java.util.Locale
 
 /**
  * Chiho and Class Battle entries whose title, romanised title, unlock songs (original or romanised)
@@ -75,7 +76,13 @@ internal fun guideSongChart(
     scores: Map<String, UserScore>,
     level: String? = null,
 ): SongChart? {
-    val songCharts = charts.filter { it.sourceSongId == songTitle || it.title == songTitle }
+    val songCharts = charts.filter { it.sourceSongId == songTitle || it.title == songTitle }.ifEmpty {
+        val key = guideSongKey(songTitle)
+        val type = guideChartType(songTitle)
+        charts.filter { chart ->
+            (type == null || chart.type == type) && key in guideSongKeys(chart)
+        }
+    }
     if (songCharts.isEmpty()) return null
     if (level != null) {
         songCharts
@@ -92,3 +99,24 @@ internal fun guideSongChart(
         .maxByOrNull { if (it.type == "dx") 1 else 0 }
         ?: songCharts.maxByOrNull { it.levelValue ?: 0.0 }
 }
+
+/** The charts [guideSongChart] can pick from for a guide title, found without walking the whole catalog. */
+internal class GuideChartIndex(charts: List<SongChart>) {
+    private val chartsByKey: Map<String, List<SongChart>> = buildMap<String, MutableList<SongChart>> {
+        charts.forEach { chart -> guideSongKeys(chart).forEach { getOrPut(it) { mutableListOf() }.add(chart) } }
+    }
+
+    operator fun get(songTitle: String): List<SongChart> =
+        setOf(normalizeSearch(songTitle), guideSongKey(songTitle)).flatMap { chartsByKey[it].orEmpty() }.distinct()
+}
+
+/** A guide names the chart type of a boss song that has both, as in "Grip & Break down !! (STD)". */
+private val chartTypeSuffix = Regex("""\s*\((STD|DX)\)$""")
+
+private fun guideChartType(songTitle: String): String? =
+    chartTypeSuffix.find(songTitle)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
+
+private fun guideSongKey(songTitle: String): String = normalizeSearch(songTitle.replace(chartTypeSuffix, ""))
+
+private fun guideSongKeys(chart: SongChart): Set<String> =
+    setOf(normalizeSearch(chart.sourceSongId), normalizeSearch(chart.title)).filterTo(mutableSetOf()) { it.isNotEmpty() }

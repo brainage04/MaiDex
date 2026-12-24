@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -110,7 +109,7 @@ internal fun AutoSignInCard(
                         }
                     },
                     modifier = Modifier
-                        .testTag("auto-sign-in-switch")
+                        .uiTag("account", "auto-sign-in-switch")
                         .semantics { contentDescription = "Automatic sign-in" },
                 )
             }
@@ -141,10 +140,10 @@ internal fun AutoSignInCard(
             }
             if (state.username != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showCredentials = true }, enabled = !busy) {
+                    OutlinedButton(onClick = { showCredentials = true }, enabled = !busy, modifier = Modifier.uiTag("account", "update-credentials")) {
                         Text("Update credentials")
                     }
-                    TextButton(onClick = { confirmForget = true }) { Text("Forget credentials") }
+                    TextButton(onClick = { confirmForget = true }, modifier = Modifier.uiTag("account", "forget-credentials")) { Text("Forget credentials") }
                 }
             }
         }
@@ -162,6 +161,7 @@ internal fun AutoSignInCard(
     }
     if (confirmForget) {
         AlertDialog(
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { confirmForget = false },
             title = { Text("Forget credentials?") },
             text = { Text("Your saved SEGA ID and password are deleted from this device and automatic sign-in is turned off.") },
@@ -169,9 +169,9 @@ internal fun AutoSignInCard(
                 TextButton(onClick = {
                     confirmForget = false
                     onForget()
-                }) { Text("Forget") }
+                }, modifier = Modifier.uiTag("account", "forget-confirm")) { Text("Forget") }
             },
-            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmForget = false }, modifier = Modifier.uiTag("account", "forget-cancel")) { Text("Cancel") } },
         )
     }
 }
@@ -191,14 +191,15 @@ private fun CredentialsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         SecondaryScreen(
+            modifier = Modifier.exposeTags(),
             title = "SEGA ID sign-in",
             onBack = onDismiss,
         ) { padding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .padding(padding)
+                    .verticalScroll(rememberScrollState())
                     .imePadding()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,7 +218,7 @@ private fun CredentialsDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("sega-id-field"),
+                        .uiTag("account", "sega-id"),
                 )
                 OutlinedTextField(
                     value = password,
@@ -228,14 +229,14 @@ private fun CredentialsDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("sega-password-field"),
+                        .uiTag("account", "sega-password"),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = { onSave(username, password) }, enabled = valid) { Text("Save and enable") }
+                    TextButton(onClick = onDismiss, modifier = Modifier.uiTag("account", "credentials-cancel")) { Text("Cancel") }
+                    Button(onClick = { onSave(username, password) }, enabled = valid, modifier = Modifier.uiTag("account", "credentials-save")) { Text("Save and enable") }
                 }
             }
         }

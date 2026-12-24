@@ -124,6 +124,28 @@ class GuideSearchTest {
     }
 
     @Test
+    fun `guide song chart opens the chart type a boss title names`() {
+        val std = chart("Grip & Break down !!", type = "std", difficulty = "master", level = "13")
+        val dx = chart("Grip & Break down !!", type = "dx", difficulty = "master", level = "13")
+        val index = GuideChartIndex(listOf(std, dx))
+        fun open(title: String, scores: Map<String, UserScore> = emptyMap()) = guideSongChart(title, index[title], scores, level = "13")
+
+        assertEquals(std, open("Grip & Break down !! (STD)"))
+        assertEquals(dx, open("Grip & Break down !!(DX)"))
+        assertEquals(dx, open("Grip & Break down !!"))
+        assertEquals(std, open("Grip & Break down !! (STD)", mapOf(dx.chartKey to score(dx.chartKey))))
+    }
+
+    @Test
+    fun `guide song chart ignores punctuation differences`() {
+        val mss = chart("M.S.S.Planet", type = "std", difficulty = "master", level = "12")
+        val index = GuideChartIndex(listOf(mss, chart("Other")))
+
+        assertEquals(mss, guideSongChart("MSSPlanet", index["MSSPlanet"], emptyMap()))
+        assertNull(guideSongChart("!!", index["!!"], emptyMap()))
+    }
+
+    @Test
     fun `dan track label leaves out an unknown level instead of a placeholder`() {
         val track = DanTrack("Song", "dx", "master")
 

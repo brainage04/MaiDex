@@ -140,7 +140,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.brainage04.maidex.data.ThemeMode
 import io.github.brainage04.maidex.ui.theme.MaiDexTheme
 import androidx.compose.ui.graphics.lerp
@@ -202,7 +208,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MaiDexApp(viewModel: MainViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -242,7 +248,7 @@ fun MaiDexApp(viewModel: MainViewModel) {
     }
     val openChart: (SongChart) -> Unit = { chart -> backStack.push(AppScreen.ChartDetail(chart.chartKey)) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().exposeTags()) {
         when (val screen = backStack.top) {
             null -> screenStates.SaveableStateProvider("catalog") {
                 // Back closes an open drawer instead of leaving the app.
@@ -424,7 +430,7 @@ private fun CatalogRoot(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onOpenDrawer) {
+                    IconButton(onClick = onOpenDrawer, modifier = Modifier.uiTag("catalog", "menu")) {
                         Icon(Icons.Default.Menu, contentDescription = "Open navigation menu")
                     }
                 },
@@ -483,12 +489,12 @@ private fun CatalogRoot(
                     )
                     // Same gap below the message as EmptyState leaves above it (8 + 4 + 8 dp).
                     Spacer(Modifier.height(4.dp))
-                    Button(onClick = onRetry) {
+                    Button(onClick = onRetry, modifier = Modifier.uiTag("catalog", "retry")) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Try again")
                     }
-                    TextButton(onClick = onOpenDrawer) { Text("Open menu") }
+                    TextButton(onClick = onOpenDrawer, modifier = Modifier.uiTag("catalog", "open-menu")) { Text("Open menu") }
                 }
             }
 
@@ -540,7 +546,7 @@ private fun AppDrawerContent(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Black,
             )
-            IconButton(onClick = onClose) {
+            IconButton(onClick = onClose, modifier = Modifier.uiTag("drawer", "close")) {
                 Icon(Icons.Default.Close, contentDescription = "Close navigation menu")
             }
         }
@@ -553,6 +559,7 @@ private fun AppDrawerContent(
             overflow = TextOverflow.Ellipsis,
         )
         HorizontalDivider(Modifier.padding(vertical = 16.dp))
+        Column {
         NavigationDrawerItem(
             label = { Text("DX NET account") },
             selected = false,
@@ -564,60 +571,65 @@ private fun AppDrawerContent(
                     DxNetAvatar(profile = profile, modifier = Modifier.size(28.dp))
                 }
             },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "account"),
         )
         NavigationDrawerItem(
             label = { Text("Circle data") },
             selected = false,
             onClick = { onOpen(AppScreen.Circle) },
             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "circle"),
         )
         NavigationDrawerItem(
             label = { Text("Score stats") },
             selected = false,
             onClick = { onOpen(AppScreen.ScoreStats) },
             icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "score-stats"),
         )
+        }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Column {
         NavigationDrawerItem(
             label = { Text("Dan courses") },
             selected = false,
             onClick = { onOpen(AppScreen.DanGuide) },
             icon = { Icon(Icons.Default.MilitaryTech, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "dan-courses"),
         )
         NavigationDrawerItem(
             label = { Text("Chiho guides") },
             selected = false,
             onClick = { onOpen(AppScreen.UnlockGuide(UnlockGuideSection.CHIHOS)) },
             icon = { Icon(Icons.Default.Map, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "chiho-guides"),
         )
         NavigationDrawerItem(
             label = { Text("Class Battle guides") },
             selected = false,
             onClick = { onOpen(AppScreen.UnlockGuide(UnlockGuideSection.CLASS_BATTLES)) },
             icon = { Icon(Icons.Default.Groups, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "class-battle-guides"),
         )
+        }
         Spacer(Modifier.weight(1f))
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Column {
         NavigationDrawerItem(
             label = { Text("Settings") },
             selected = false,
             onClick = { onOpen(AppScreen.Settings) },
             icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp).uiTag("drawer", "settings"),
         )
         NavigationDrawerItem(
             label = { Text("About MaiDex") },
             selected = false,
             onClick = { onOpen(AppScreen.About) },
             icon = { Icon(Icons.Default.Info, contentDescription = null) },
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 16.dp).uiTag("drawer", "about"),
         )
+        }
     }
 }
 
@@ -635,8 +647,8 @@ private fun AboutScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -685,7 +697,7 @@ private fun AboutScreen(
             )
             InfoSection(
                 title = "Images and matching",
-                body = "Cover art is cached after viewing, and profile/circle artwork is cached after import. " +
+                body = "Cover thumbnails ship with the app and full-size cover art is cached after viewing; profile/circle artwork is cached after import. " +
                     "DX NET scores are matched by song, chart type, difficulty, and level. A source change " +
                     "is downloaded hourly and used after the next app launch.",
             )
@@ -698,7 +710,7 @@ private fun AboutScreen(
                         ),
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().uiTag("about", "data-source"),
             ) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -718,8 +730,8 @@ private fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
         ) {
             Text(
@@ -734,6 +746,7 @@ private fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .uiTag("settings", "theme", mode.name)
                             .selectable(
                                 selected = mode == themeMode,
                                 onClick = { onThemeModeChange(mode) },
@@ -794,6 +807,7 @@ private fun InfoSection(title: String, body: String) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CatalogContent(
     state: CatalogUiState,
@@ -831,7 +845,8 @@ private fun CatalogContent(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 4.dp, end = 12.dp),
+                .padding(start = 12.dp, top = 4.dp, end = 12.dp)
+                .uiTag("catalog", "search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
@@ -839,7 +854,7 @@ private fun CatalogContent(
                     IconButton(onClick = {
                         searchField = TextFieldValue("")
                         onSearch("")
-                    }) {
+                    }, modifier = Modifier.uiTag("catalog", "clear-search")) {
                         Icon(Icons.Default.Clear, contentDescription = "Clear search")
                     }
                 }
@@ -877,7 +892,8 @@ private fun CatalogContent(
                         onClick = onToggleSortOrder,
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp),
+                            .height(44.dp)
+                            .uiTag("catalog", "sort-order"),
                         shape = RoundedCornerShape(6.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                     ) {
@@ -909,7 +925,7 @@ private fun CatalogContent(
                     ) {
                         OutlinedButton(
                             onClick = onOpenFilters,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().uiTag("catalog", "filters"),
                             shape = RoundedCornerShape(6.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                         ) {
@@ -936,7 +952,7 @@ private fun CatalogContent(
                 if (state.filters.activeCount > 0) {
                     TextButton(
                         onClick = onClearFilters,
-                        modifier = Modifier.align(Alignment.End),
+                        modifier = Modifier.align(Alignment.End).uiTag("catalog", "clear-filters"),
                     ) {
                         Icon(Icons.Default.Clear, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -959,16 +975,20 @@ private fun CatalogContent(
                     },
                 ) {
                     if (state.filters.search.isNotBlank()) {
-                        TextButton(onClick = { onSearch("") }) { Text("Clear search") }
+                        TextButton(onClick = { onSearch("") }, modifier = Modifier.uiTag("catalog", "empty-clear-search")) { Text("Clear search") }
                     }
                     if (state.filters.activeCount > 0) {
-                        TextButton(onClick = onClearFilters) { Text("Clear filters") }
+                        TextButton(onClick = onClearFilters, modifier = Modifier.uiTag("catalog", "empty-clear-filters")) { Text("Clear filters") }
                     }
                 }
             }
         } else {
+            val listState = rememberLazyListState(cacheWindow = CATALOG_CACHE_WINDOW)
+            val jacketUrls = remember(state.charts) { state.charts.map { it.imageUrl } }
+            PrefetchJackets(listState, jacketUrls)
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
@@ -989,6 +1009,10 @@ private fun CatalogContent(
     }
 }
 
+/** Cards composed ahead of and behind the viewport, so their jackets are drawn before they scroll in. */
+@OptIn(ExperimentalFoundationApi::class)
+private val CATALOG_CACHE_WINDOW = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 0.5f)
+
 @Composable
 private fun SortMenu(
     selected: ChartSort,
@@ -999,7 +1023,7 @@ private fun SortMenu(
     Box(modifier) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().uiTag("catalog", "sort"),
             shape = RoundedCornerShape(6.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
         ) {
@@ -1020,9 +1044,10 @@ private fun SortMenu(
                 )
             }
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.exposeTags()) {
             ChartSort.entries.forEach { option ->
                 DropdownMenuItem(
+                    modifier = Modifier.uiTag("catalog", "sort-option", option.name),
                     text = { Text(option.label) },
                     onClick = {
                         onSelect(option)
@@ -1043,7 +1068,7 @@ private fun ConstantAvailabilityMenu(
     Box(Modifier.fillMaxWidth()) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().uiTag("filters", "constant-availability"),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -1056,10 +1081,12 @@ private fun ConstantAvailabilityMenu(
         }
         DropdownMenu(
             expanded = expanded,
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { expanded = false },
         ) {
             ConstantAvailability.entries.forEach { option ->
                 DropdownMenuItem(
+                    modifier = Modifier.uiTag("filters", "constant-availability-option", option.name),
                     text = { Text(option.label) },
                     onClick = {
                         onSelect(option)
@@ -1078,10 +1105,10 @@ private fun ChartCard(
     onUnlockGuide: (String) -> Unit,
 ) {
     val accentColor = difficultyColor(chart.difficulty)
-    val typeIconUrl = DxNetAssets.chartTypeIconUrl(chart.displayType)
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .uiTag("catalog", "chart", chart.id.toString())
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaiDexTheme.colors.chartCard),
@@ -1097,15 +1124,17 @@ private fun ChartCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (typeIconUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = typeIconUrl,
-                        contentDescription = "${chart.displayType} chart",
-                        modifier = Modifier
-                            .width(54.dp)
-                            .height(22.dp),
-                        contentScale = ContentScale.Fit,
-                    )
+                val typeBadgeColor = chartTypeBadgeColor(chart.displayType)
+                if (typeBadgeColor != null) {
+                    Surface(color = typeBadgeColor, shape = RoundedCornerShape(11.dp)) {
+                        Text(
+                            chart.displayType.uppercase(),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                        )
+                    }
                 } else {
                     Text(
                         chart.displayType,
@@ -1136,11 +1165,10 @@ private fun ChartCard(
                     border = BorderStroke(3.dp, accentColor),
                     shadowElevation = 2.dp,
                 ) {
-                    AsyncImage(
-                        model = chart.imageUrl,
+                    JacketImage(
+                        url = chart.imageUrl,
                         contentDescription = "Cover art for ${chart.title}",
                         modifier = Modifier.size(156.dp),
-                        contentScale = ContentScale.Crop,
                     )
                 }
             }
@@ -1227,6 +1255,8 @@ private fun ChartCard(
             }
             chart.unlockInfo.forEach { info ->
                 UnlockTileInfo(
+                    screen = "catalog",
+                    chartId = chart.id.toString(),
                     info = info,
                     onOpenGuide = info.guideEntryId?.let { entryId ->
                         { onUnlockGuide(entryId) }
@@ -1367,6 +1397,8 @@ private fun SongTitleIdentity(
 
 @Composable
 private fun UnlockTileInfo(
+    screen: String,
+    chartId: String,
     info: SongUnlockInfo,
     onOpenGuide: (() -> Unit)?,
 ) {
@@ -1374,7 +1406,7 @@ private fun UnlockTileInfo(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onOpenGuide != null) Modifier.clickable(onClick = onOpenGuide) else Modifier),
+            .then(if (onOpenGuide != null) Modifier.uiTag(screen, "unlock-tile", chartId).clickable(onClick = onOpenGuide) else Modifier),
         color = MaterialTheme.colorScheme.tertiaryContainer,
         shape = RoundedCornerShape(8.dp),
     ) {
@@ -1435,11 +1467,11 @@ private fun UnlockDetailInfo(
             )
             Row(modifier = Modifier.align(Alignment.End)) {
                 if (onOpenGuide != null) {
-                    TextButton(onClick = onOpenGuide) {
+                    TextButton(onClick = onOpenGuide, modifier = Modifier.uiTag("chart-detail", "open-guide")) {
                         Text("Open guide entry")
                     }
                 }
-                TextButton(onClick = onOpenSource) {
+                TextButton(onClick = onOpenSource, modifier = Modifier.uiTag("chart-detail", "open-source")) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Source")
@@ -1552,6 +1584,7 @@ private fun DanGuideScreen(
                         Intent(Intent.ACTION_VIEW, Uri.parse(DanCourseMetadata.sourceUrl(region, version))),
                     )
                 },
+                modifier = Modifier.uiTag("dan", "open-source"),
             ) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open Dan course source")
             }
@@ -1567,12 +1600,14 @@ private fun DanGuideScreen(
             item(key = "controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GuideSearchField(
+                        screen = "dan",
                         value = query,
                         onValueChange = { query = it },
                         placeholder = "Course or song in $version",
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LabeledDropdown(
+                            screen = "dan",
                             label = "Version",
                             value = version,
                             options = DanCourseMetadata.versions,
@@ -1581,6 +1616,7 @@ private fun DanGuideScreen(
                             modifier = Modifier.weight(1f),
                         )
                         LabeledDropdown(
+                            screen = "dan",
                             label = "Region",
                             value = region,
                             options = AccountRegion.entries,
@@ -1601,6 +1637,7 @@ private fun DanGuideScreen(
                                 FilterChip(
                                     selected = option == group,
                                     onClick = { group = option },
+                                    modifier = Modifier.uiTag("dan", "group", danGroupLabel(option)),
                                     label = { Text(danGroupLabel(option)) },
                                 )
                             }
@@ -1638,6 +1675,7 @@ private fun danGroupLabel(group: DanCourseGroup): String = when (group) {
 
 @Composable
 private fun <T> LabeledDropdown(
+    screen: String,
     label: String,
     value: T,
     options: List<T>,
@@ -1651,7 +1689,7 @@ private fun <T> LabeledDropdown(
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = { expanded = true },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().uiTag(screen, "dropdown", label),
                 shape = RoundedCornerShape(6.dp),
                 contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
             ) {
@@ -1666,10 +1704,12 @@ private fun <T> LabeledDropdown(
             }
             DropdownMenu(
                 expanded = expanded,
+                modifier = Modifier.exposeTags(),
                 onDismissRequest = { expanded = false },
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(
+                        modifier = Modifier.uiTag(screen, "dropdown-option", "$label:${optionLabel(option)}"),
                         text = { Text(optionLabel(option)) },
                         onClick = {
                             onSelect(option)
@@ -1782,6 +1822,7 @@ private fun DanTrackRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .uiTag("dan", "track", chart?.id?.toString())
             .clickable(enabled = chart != null) { chart?.let(onChart) },
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(10.dp),
@@ -1861,13 +1902,12 @@ private fun SongJacket(imageUrl: String?, size: androidx.compose.ui.unit.Dp) {
             }
         }
     } else {
-        AsyncImage(
-            model = imageUrl,
+        JacketImage(
+            url = imageUrl,
             contentDescription = null,
             modifier = Modifier
                 .size(size)
                 .clip(RoundedCornerShape(7.dp)),
-            contentScale = ContentScale.Crop,
         )
     }
 }
@@ -1891,13 +1931,7 @@ private fun UnlockGuideScreen(
     val romanizedTitles = remember(charts) {
         charts.asSequence().associate { it.sourceSongId to it.titleRomanized }
     }
-    val chartsBySong = remember(charts) {
-        buildMap<String, MutableList<SongChart>> {
-            charts.forEach { chart ->
-                setOf(chart.sourceSongId, chart.title).forEach { getOrPut(it) { mutableListOf() }.add(chart) }
-            }
-        }
-    }
+    val guideCharts = remember(charts) { GuideChartIndex(charts) }
     val (bestScoresBySong, bestScoresBySongAndLevel) = remember(charts, scores) {
         val bySong = mutableMapOf<String, UserScore>()
         val bySongAndLevel = mutableMapOf<String, UserScore>()
@@ -1927,7 +1961,7 @@ private fun UnlockGuideScreen(
     val currentClassVersion = ClassBattleMetadata.byVersion.keys.firstOrNull()
     val isChiho = section == UnlockGuideSection.CHIHOS
     val chartFor: (String, String?) -> SongChart? = { title, level ->
-        guideSongChart(title, chartsBySong[title].orEmpty(), scores, level)
+        guideSongChart(title, guideCharts[title], scores, level)
     }
 
     SecondaryScreen(
@@ -1944,6 +1978,7 @@ private fun UnlockGuideScreen(
         ) {
             item(key = "search") {
                 GuideSearchField(
+                    screen = "guide",
                     value = query,
                     onValueChange = { query = it },
                     placeholder = if (isChiho) "Area or unlock song" else "Version, Gift Song or boss song",
@@ -2099,7 +2134,7 @@ private fun UnlockGuideEntryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onOpenSource) {
+                IconButton(onClick = onOpenSource, modifier = Modifier.uiTag("guide", "open-source", entry.id)) {
                     Icon(
                         Icons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = if (isChiho) "Open source" else "Open boss source",
@@ -2190,7 +2225,7 @@ private fun UnlockGuideEntryCard(
             if (!isChiho && milestones.isNotEmpty()) {
                 TextButton(
                     onClick = { showMilestones = !showMilestones },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().uiTag("guide", "milestones-toggle", entry.id),
                 ) {
                     Text(
                         if (showMilestones) {
@@ -2238,6 +2273,7 @@ private fun GuideSongRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
+            .uiTag("guide", "song", chart?.id?.toString())
             .clickable(enabled = chart != null) { chart?.let(onChart) }
             .padding(vertical = 5.dp, horizontal = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2285,6 +2321,7 @@ private fun ClassBattleMilestoneRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(9.dp))
+            .uiTag("guide", "milestone", chart?.id?.toString())
             .clickable(enabled = chart != null) { chart?.let(onChart) },
         color = when {
             cleared -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
@@ -2402,7 +2439,7 @@ private fun FilterScreen(
                 maxBpm = ""
                 draftSort = ChartSort.LEVEL
                 draftSortOrder = SortOrder.DESCENDING
-            }) { Text("Reset") }
+            }, modifier = Modifier.uiTag("filters", "reset")) { Text("Reset") }
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
@@ -2414,10 +2451,11 @@ private fun FilterScreen(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    TextButton(onClick = onBack) { Text("Cancel") }
-                    Button(onClick = {
-                        onApply(normalizedDraft(), draftSort, draftSortOrder)
-                    }) { Text("Show results") }
+                    TextButton(onClick = onBack, modifier = Modifier.uiTag("filters", "cancel")) { Text("Cancel") }
+                    Button(
+                        onClick = { onApply(normalizedDraft(), draftSort, draftSortOrder) },
+                        modifier = Modifier.uiTag("filters", "apply"),
+                    ) { Text("Show results") }
                 }
             }
         },
@@ -2445,7 +2483,7 @@ private fun FilterScreen(
                         OutlinedTextField(
                             value = presetName,
                             onValueChange = { presetName = it },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().uiTag("filters", "preset-name"),
                             label = { Text("Preset name") },
                             singleLine = true,
                         )
@@ -2456,8 +2494,9 @@ private fun FilterScreen(
                             TextButton(onClick = {
                                 showSavePreset = false
                                 presetName = ""
-                            }) { Text("Cancel") }
+                            }, modifier = Modifier.uiTag("filters", "save-preset-cancel")) { Text("Cancel") }
                             Button(
+                                modifier = Modifier.uiTag("filters", "save-preset-confirm"),
                                 enabled = presetName.isNotBlank(),
                                 onClick = {
                                     onSavePreset(
@@ -2472,7 +2511,7 @@ private fun FilterScreen(
                             ) { Text("Save") }
                         }
                     } else {
-                        TextButton(onClick = { showSavePreset = true }) {
+                        TextButton(onClick = { showSavePreset = true }, modifier = Modifier.uiTag("filters", "save-preset")) {
                             Text("Save current as preset")
                         }
                     }
@@ -2482,6 +2521,7 @@ private fun FilterScreen(
             item(key = "sort") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LabeledDropdown(
+                        screen = "filters",
                         label = "Sort",
                         value = draftSort,
                         options = ChartSort.entries,
@@ -2489,6 +2529,7 @@ private fun FilterScreen(
                         onSelect = { draftSort = it },
                     )
                     LabeledDropdown(
+                        screen = "filters",
                         label = "Sort order",
                         value = draftSortOrder,
                         options = SortOrder.entries,
@@ -2503,7 +2544,7 @@ private fun FilterScreen(
                     onValueChange = { draft = draft.copy(artist = it) },
                     label = { Text("Artist") },
                     placeholder = { Text("Original or romanised name") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().uiTag("filters", "artist"),
                     singleLine = true,
                 )
             }
@@ -2513,7 +2554,7 @@ private fun FilterScreen(
                     onValueChange = { draft = draft.copy(noteDesigner = it) },
                     label = { Text("Notes designer") },
                     placeholder = { Text("Original or romanised name") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().uiTag("filters", "note-designer"),
                     singleLine = true,
                 )
             }
@@ -2560,6 +2601,7 @@ private fun FilterScreen(
                         Switch(
                             checked = draft.scoredOnly,
                             onCheckedChange = { draft = draft.copy(scoredOnly = it) },
+                            modifier = Modifier.uiTag("filters", "scored-only"),
                         )
                     }
                 }
@@ -2634,6 +2676,7 @@ private fun FilterScreen(
                     Switch(
                         checked = draft.showUtage,
                         onCheckedChange = { draft = draft.copy(showUtage = it) },
+                        modifier = Modifier.uiTag("filters", "show-utage"),
                     )
                 }
             }
@@ -2665,7 +2708,7 @@ private fun FilterPresetMenu(
     Box(Modifier.fillMaxWidth()) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().uiTag("filters", "preset-menu"),
             shape = RoundedCornerShape(6.dp),
         ) {
             Text(
@@ -2677,10 +2720,12 @@ private fun FilterPresetMenu(
         }
         DropdownMenu(
             expanded = expanded,
+            modifier = Modifier.exposeTags(),
             onDismissRequest = { expanded = false },
         ) {
             presets.forEach { preset ->
                 DropdownMenuItem(
+                    modifier = Modifier.uiTag("filters", "preset", preset.id.toString()),
                     text = {
                         Column {
                             Text(preset.name)
@@ -2699,7 +2744,7 @@ private fun FilterPresetMenu(
                         null
                     } else {
                         {
-                            IconButton(onClick = { onDelete(preset.id) }) {
+                            IconButton(onClick = { onDelete(preset.id) }, modifier = Modifier.uiTag("filters", "delete-preset", preset.id.toString())) {
                                 Icon(
                                     Icons.Default.Delete,
                                     contentDescription = "Delete ${preset.name}",
@@ -2729,7 +2774,7 @@ private fun RangeFields(
                 value = minimum,
                 onValueChange = onMinimum,
                 label = { Text("Min") },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).uiTag("filters", "range-min", title),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             )
@@ -2737,7 +2782,7 @@ private fun RangeFields(
                 value = maximum,
                 onValueChange = onMaximum,
                 label = { Text("Max") },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).uiTag("filters", "range-max", title),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             )
@@ -2763,6 +2808,7 @@ private fun <T> MultiSelectSection(
                     onClick = {
                         onChange(if (option in selected) selected - option else selected + option)
                     },
+                    modifier = Modifier.uiTag("filters", "chip", "$title:${label(option)}"),
                     label = { Text(label(option)) },
                 )
             }
@@ -2800,8 +2846,8 @@ private fun AccountScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(
@@ -2821,6 +2867,7 @@ private fun AccountScreen(
                         selected = region == option,
                         enabled = !isImporting,
                         onClick = { region = option },
+                        modifier = Modifier.uiTag("account", "region", option.label),
                         label = { Text(option.label) },
                     )
                 }
@@ -2831,6 +2878,7 @@ private fun AccountScreen(
                     profile = profile,
                     modifier = Modifier
                         .padding(top = 6.dp, bottom = 8.dp)
+                        .uiTag("account", "profile-card")
                         .clickable(onClick = onOpenProfileCard),
                 )
                 DxNetPlayCounts(profile)
@@ -2846,7 +2894,7 @@ private fun AccountScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onOpenPlayCountHistory) {
+                        TextButton(onClick = onOpenPlayCountHistory, modifier = Modifier.uiTag("account", "play-count-history")) {
                             Text("View history")
                         }
                     }
@@ -2954,14 +3002,14 @@ private fun AccountScreen(
                 OutlinedButton(
                     onClick = { loginLauncher.launch(DxNetLoginActivity.intent(context, region)) },
                     enabled = !isImporting,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).uiTag("account", "sign-in"),
                 ) {
                     Text("Sign in", maxLines = 1)
                 }
                 Button(
                     onClick = { onImportData(region) },
                     enabled = !isImporting,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).uiTag("account", "import-data"),
                 ) {
                     Text("Import data", maxLines = 1)
                 }
@@ -2977,7 +3025,7 @@ private fun AccountScreen(
                 TextButton(
                     onClick = onClear,
                     enabled = !isImporting,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).uiTag("account", "clear"),
                 ) {
                     Text(
                         if (autoLogin.username != null) {
@@ -3034,7 +3082,7 @@ private fun CircleScreen(
                         body = "Sign in to DX NET or use Sync now. Monthly history starts with the first " +
                             "successful circle sync.",
                     ) {
-                        OutlinedButton(onClick = onOpenAccount) { Text("Open DX NET account") }
+                        OutlinedButton(onClick = onOpenAccount, modifier = Modifier.uiTag("circle", "open-account")) { Text("Open DX NET account") }
                     }
                 }
             } else {
@@ -3133,6 +3181,7 @@ private fun OfficialPageCard(title: String, html: String) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .uiTag("circle", "official-page", title)
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -3192,7 +3241,7 @@ private fun CircleTrackingCard(
                         },
                     )
                 }
-                Button(onClick = onSync, enabled = !isSyncing) {
+                Button(onClick = onSync, enabled = !isSyncing, modifier = Modifier.uiTag("circle", "sync")) {
                     if (isSyncing) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
@@ -3220,6 +3269,7 @@ private fun CircleMonthCard(circle: CircleData, initiallyExpanded: Boolean) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .uiTag("circle", "month", circle.key)
                     .clickable { expanded = !expanded }
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3347,6 +3397,7 @@ private fun MemberTrendCard(trends: List<MemberTrend>) {
                     FilterChip(
                         selected = trend.key == selected.key,
                         onClick = { selectedKey = trend.key },
+                        modifier = Modifier.uiTag("circle", "member", trend.key),
                         label = { Text(if (trend.isCurrentUser) "${trend.name} (you)" else trend.name) },
                     )
                 }
@@ -3485,8 +3536,8 @@ private fun PlayCountHistoryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -3554,7 +3605,7 @@ internal fun ScoreStatsScreen(
                     title = "No scores imported yet",
                     body = "Import your DX NET scores to see personal bests and medal counts for every level.",
                 ) {
-                    Button(onClick = onOpenAccount) { Text("Open DX NET account") }
+                    Button(onClick = onOpenAccount, modifier = Modifier.uiTag("score-stats", "open-account")) { Text("Open DX NET account") }
                 }
             }
             return@SecondaryScreen
@@ -3620,7 +3671,7 @@ private fun BestScoreRow(
     val modifier = if (chart == null) {
         Modifier
     } else {
-        Modifier.clickable { onChart(chart) }
+        Modifier.uiTag("score-stats", "best-score", "${best.metric.name}:${chart.id}").clickable { onChart(chart) }
     }
     Row(
         modifier = modifier
@@ -3643,13 +3694,12 @@ private fun BestScoreRow(
             )
             return@Row
         }
-        AsyncImage(
-            model = chart.imageUrl,
+        JacketImage(
+            url = chart.imageUrl,
             contentDescription = null,
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(7.dp)),
-            contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
@@ -3694,6 +3744,7 @@ private fun MedalTableCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .uiTag("score-stats", "medal-table", table.title)
                     .clickable { onExpandedChange(!expanded) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3799,7 +3850,7 @@ private fun ProfileCardScreen(
         subtitle = profile.name,
         onBack = onBack,
         actions = {
-            TextButton(onClick = { rotated = !rotated }) {
+            TextButton(onClick = { rotated = !rotated }, modifier = Modifier.uiTag("profile-card", "rotate")) {
                 Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null)
                 Spacer(Modifier.width(5.dp))
                 Text(if (rotated) "Return card" else "Rotate · larger")
@@ -4143,18 +4194,17 @@ private fun ChartDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
-            AsyncImage(
-                model = chart.imageUrl,
+            FullJacketImage(
+                url = chart.imageUrl,
                 contentDescription = "Cover art for ${chart.title}",
                 modifier = Modifier
                     .size(180.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .align(Alignment.CenterHorizontally),
-                contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.height(14.dp))
             SongTitleIdentity(chart, prominent = true)
@@ -4233,7 +4283,7 @@ private fun ChartDetailScreen(
                         Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$query")),
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().uiTag("chart-detail", "search-youtube"),
             ) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -4597,6 +4647,13 @@ private fun regionLabel(value: String): String = when (value) {
 private fun difficultyTextColor(value: String): Color {
     val base = difficultyColor(value)
     return if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) lerp(base, Color.White, 0.45f) else base
+}
+
+/** Fill of the STD/DX badge; white text on either reaches WCAG AA (4.5:1). Other chart types have no badge. */
+private fun chartTypeBadgeColor(type: String): Color? = when (type.lowercase()) {
+    "std" -> Color(0xFF1565C0)
+    "dx" -> Color(0xFFC62828)
+    else -> null
 }
 
 private fun difficultyColor(value: String): Color = when (value) {

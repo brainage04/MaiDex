@@ -36,7 +36,9 @@ object RatingCalculator {
     fun chartRating(constant: Double?, achievement: Double, isAllPerfect: Boolean): Int? {
         constant ?: return null
         val coefficient = breakpoints.last { achievement >= it.first }.second
-        val base = floor(coefficient * constant * achievement.coerceAtMost(100.5) / 100.0).toInt()
+        // The epsilon keeps exact-integer products (e.g. 15.2 * 12.0 * 93.75 / 100 == 171)
+        // from flooring one short when binary floating point lands just below the integer.
+        val base = floor(coefficient * constant * achievement.coerceAtMost(100.5) / 100.0 + 1e-9).toInt()
         return base + if (isAllPerfect) 1 else 0
     }
 

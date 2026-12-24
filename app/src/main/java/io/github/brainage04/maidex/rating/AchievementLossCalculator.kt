@@ -124,7 +124,10 @@ object AchievementLossCalculator {
                     val highGreatCount = counts.great - midGreatCount - lowGreatCount
                     val greatLoss =
                         highGreatCount * highGreat + midGreatCount * midGreat + lowGreatCount * lowGreat
-                    if (kotlin.math.abs(perfectLoss + greatLoss - unknownLoss) <= 0.000051) {
+                    // The displayed achievement is only known to 4dp: truncated, the true
+                    // loss is up to 0.0001 below unknownLoss; rounded, within 0.00005 either way.
+                    val delta = perfectLoss + greatLoss - unknownLoss
+                    if (delta >= -0.000101 && delta <= 0.000051) {
                         minimum = minOf(minimum, greatLoss)
                         maximum = maxOf(maximum, greatLoss)
                     }
