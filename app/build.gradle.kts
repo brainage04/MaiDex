@@ -103,6 +103,12 @@ baselineProfile {
     saveInSrc = true
 }
 
+val checkTypedText by tasks.registering(Exec::class) {
+    description = "Fails when a text field would lose what was typed."
+    commandLine("python3", rootProject.file("check-typed-text.py"))
+}
+tasks.named("preBuild") { dependsOn(checkTypedText) }
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

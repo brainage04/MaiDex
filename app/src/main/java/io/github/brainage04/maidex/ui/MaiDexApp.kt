@@ -42,6 +42,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -116,6 +123,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -128,8 +136,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -138,6 +144,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -147,6 +154,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import io.github.brainage04.maidex.data.decodeFilters
+import io.github.brainage04.maidex.data.encodeFilters
 import io.github.brainage04.maidex.data.ThemeMode
 import io.github.brainage04.maidex.ui.theme.MaiDexTheme
 import androidx.compose.ui.graphics.lerp
@@ -207,6 +216,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -820,41 +830,20 @@ private fun CatalogContent(
     onChart: (SongChart) -> Unit,
     onUnlockGuide: (String) -> Unit,
 ) {
-    var searchField by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = state.filters.search,
-                selection = TextRange(state.filters.search.length),
-            ),
-        )
-    }
-    LaunchedEffect(state.filters.search) {
-        if (state.filters.search != searchField.text) {
-            searchField = TextFieldValue(
-                text = state.filters.search,
-                selection = TextRange(state.filters.search.length),
-            )
-        }
-    }
+    val searchField = rememberTextFieldState(state.filters.search)
+    LaunchedEffect(searchField, onSearch) { snapshotFlow { searchField.text.toString() }.collect { onSearch(it) } }
     Column(modifier = modifier.fillMaxSize()) {
         OutlinedTextField(
-            value = searchField,
-            onValueChange = { value ->
-                searchField = value
-                onSearch(value.text)
-            },
+            state = searchField,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 12.dp, top = 4.dp, end = 12.dp)
                 .uiTag("catalog", "search"),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchField.text.isNotEmpty()) {
-                    IconButton(onClick = {
-                        searchField = TextFieldValue("")
-                        onSearch("")
-                    }, modifier = Modifier.uiTag("catalog", "clear-search")) {
+                    IconButton(onClick = { searchField.clearText() }, modifier = Modifier.uiTag("catalog", "clear-search")) {
                         Icon(Icons.Default.Clear, contentDescription = "Clear search")
                     }
                 }
@@ -975,7 +964,7 @@ private fun CatalogContent(
                     },
                 ) {
                     if (state.filters.search.isNotBlank()) {
-                        TextButton(onClick = { onSearch("") }, modifier = Modifier.uiTag("catalog", "empty-clear-search")) { Text("Clear search") }
+                        TextButton(onClick = { searchField.clearText() }, modifier = Modifier.uiTag("catalog", "empty-clear-search")) { Text("Clear search") }
                     }
                     if (state.filters.activeCount > 0) {
                         TextButton(onClick = onClearFilters, modifier = Modifier.uiTag("catalog", "empty-clear-filters")) { Text("Clear filters") }
@@ -1559,7 +1548,8 @@ private fun DanGuideScreen(
     var region by rememberSaveable(initialRegion) { mutableStateOf(initialRegion) }
     var version by rememberSaveable { mutableStateOf(DanCourseMetadata.version) }
     var group by rememberSaveable { mutableStateOf(DanCourseGroup.TRUE) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
     val versionCourses = DanCourseMetadata.coursesForVersion(version)
     val groups = DanCourseGroup.entries.filter { candidate -> versionCourses.any { it.group == candidate } }
     LaunchedEffect(version) {
@@ -1601,8 +1591,7 @@ private fun DanGuideScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GuideSearchField(
                         screen = "dan",
-                        value = query,
-                        onValueChange = { query = it },
+                        state = search,
                         placeholder = "Course or song in $version",
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1956,7 +1945,8 @@ private fun UnlockGuideScreen(
     } else {
         entries
     }
-    var query by rememberSaveable { mutableStateOf("") }
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
     val visibleEntries = filterUnlockGuideEntries(orderedEntries, query, romanizedTitles)
     val currentClassVersion = ClassBattleMetadata.byVersion.keys.firstOrNull()
     val isChiho = section == UnlockGuideSection.CHIHOS
@@ -1979,8 +1969,7 @@ private fun UnlockGuideScreen(
             item(key = "search") {
                 GuideSearchField(
                     screen = "guide",
-                    value = query,
-                    onValueChange = { query = it },
+                    state = search,
                     placeholder = if (isChiho) "Area or unlock song" else "Version, Gift Song or boss song",
                 )
             }
@@ -2400,31 +2389,38 @@ private fun FilterScreen(
     onSavePreset: (String, ChartFilters, ChartSort, SortOrder) -> Unit,
     onDeletePreset: (String) -> Unit,
 ) {
-    var draft by remember(filters) { mutableStateOf(filters) }
-    var minLevel by remember(filters) { mutableStateOf(filters.minLevel?.toString().orEmpty()) }
-    var maxLevel by remember(filters) { mutableStateOf(filters.maxLevel?.toString().orEmpty()) }
-    var minBpm by remember(filters) { mutableStateOf(filters.minBpm?.toString().orEmpty()) }
-    var maxBpm by remember(filters) { mutableStateOf(filters.maxBpm?.toString().orEmpty()) }
-    var draftSort by remember(sort) { mutableStateOf(sort) }
-    var draftSortOrder by remember(sortOrder) { mutableStateOf(sortOrder) }
-    var showSavePreset by remember { mutableStateOf(false) }
-    var presetName by remember { mutableStateOf("") }
+    var draft by rememberSaveable(stateSaver = FiltersSaver) { mutableStateOf(filters) }
+    val artist = rememberTextFieldState(filters.artist)
+    val noteDesigner = rememberTextFieldState(filters.noteDesigner)
+    val minLevel = rememberTextFieldState(filters.minLevel?.toString().orEmpty())
+    val maxLevel = rememberTextFieldState(filters.maxLevel?.toString().orEmpty())
+    val minBpm = rememberTextFieldState(filters.minBpm?.toString().orEmpty())
+    val maxBpm = rememberTextFieldState(filters.maxBpm?.toString().orEmpty())
+    var draftSort by rememberSaveable { mutableStateOf(sort) }
+    var draftSortOrder by rememberSaveable { mutableStateOf(sortOrder) }
+    var showSavePreset by rememberSaveable { mutableStateOf(false) }
+    val presetName = rememberTextFieldState()
     val normalizedDraft = {
         draft.copy(
-            minLevel = minLevel.toDoubleOrNull(),
-            maxLevel = maxLevel.toDoubleOrNull(),
-            minBpm = minBpm.toIntOrNull(),
-            maxBpm = maxBpm.toIntOrNull(),
+            search = filters.search,
+            artist = artist.text.toString(),
+            noteDesigner = noteDesigner.text.toString(),
+            minLevel = minLevel.text.toString().toDoubleOrNull(),
+            maxLevel = maxLevel.text.toString().toDoubleOrNull(),
+            minBpm = minBpm.text.toString().toIntOrNull(),
+            maxBpm = maxBpm.text.toString().toIntOrNull(),
         )
     }
-    val applyPreset: (FilterPreset) -> Unit = { preset ->
-        draft = preset.filters.copy(search = filters.search)
-        minLevel = preset.filters.minLevel?.toString().orEmpty()
-        maxLevel = preset.filters.maxLevel?.toString().orEmpty()
-        minBpm = preset.filters.minBpm?.toString().orEmpty()
-        maxBpm = preset.filters.maxBpm?.toString().orEmpty()
-        draftSort = preset.sort
-        draftSortOrder = preset.sortOrder
+    val show: (ChartFilters, ChartSort, SortOrder) -> Unit = { shown, shownSort, shownSortOrder ->
+        draft = shown
+        artist.setTextAndPlaceCursorAtEnd(shown.artist)
+        noteDesigner.setTextAndPlaceCursorAtEnd(shown.noteDesigner)
+        minLevel.setTextAndPlaceCursorAtEnd(shown.minLevel?.toString().orEmpty())
+        maxLevel.setTextAndPlaceCursorAtEnd(shown.maxLevel?.toString().orEmpty())
+        minBpm.setTextAndPlaceCursorAtEnd(shown.minBpm?.toString().orEmpty())
+        maxBpm.setTextAndPlaceCursorAtEnd(shown.maxBpm?.toString().orEmpty())
+        draftSort = shownSort
+        draftSortOrder = shownSortOrder
     }
 
     SecondaryScreen(
@@ -2432,13 +2428,7 @@ private fun FilterScreen(
         onBack = onBack,
         actions = {
             TextButton(onClick = {
-                draft = ChartFilters(search = filters.search)
-                minLevel = ""
-                maxLevel = ""
-                minBpm = ""
-                maxBpm = ""
-                draftSort = ChartSort.LEVEL
-                draftSortOrder = SortOrder.DESCENDING
+                show(ChartFilters(), ChartSort.LEVEL, SortOrder.DESCENDING)
             }, modifier = Modifier.uiTag("filters", "reset")) { Text("Reset") }
         },
         bottomBar = {
@@ -2476,16 +2466,15 @@ private fun FilterScreen(
                     )
                     FilterPresetMenu(
                         presets = presets,
-                        onSelect = applyPreset,
+                        onSelect = { show(it.filters, it.sort, it.sortOrder) },
                         onDelete = onDeletePreset,
                     )
                     if (showSavePreset) {
                         OutlinedTextField(
-                            value = presetName,
-                            onValueChange = { presetName = it },
+                            state = presetName,
                             modifier = Modifier.fillMaxWidth().uiTag("filters", "preset-name"),
                             label = { Text("Preset name") },
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -2493,20 +2482,20 @@ private fun FilterScreen(
                         ) {
                             TextButton(onClick = {
                                 showSavePreset = false
-                                presetName = ""
+                                presetName.clearText()
                             }, modifier = Modifier.uiTag("filters", "save-preset-cancel")) { Text("Cancel") }
                             Button(
                                 modifier = Modifier.uiTag("filters", "save-preset-confirm"),
-                                enabled = presetName.isNotBlank(),
+                                enabled = presetName.text.isNotBlank(),
                                 onClick = {
                                     onSavePreset(
-                                        presetName,
+                                        presetName.text.toString(),
                                         normalizedDraft(),
                                         draftSort,
                                         draftSortOrder,
                                     )
                                     showSavePreset = false
-                                    presetName = ""
+                                    presetName.clearText()
                                 },
                             ) { Text("Save") }
                         }
@@ -2540,22 +2529,20 @@ private fun FilterScreen(
             }
             item(key = "artist") {
                 OutlinedTextField(
-                    value = draft.artist,
-                    onValueChange = { draft = draft.copy(artist = it) },
+                    state = artist,
                     label = { Text("Artist") },
                     placeholder = { Text("Original or romanised name") },
                     modifier = Modifier.fillMaxWidth().uiTag("filters", "artist"),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                 )
             }
             item(key = "designer") {
                 OutlinedTextField(
-                    value = draft.noteDesigner,
-                    onValueChange = { draft = draft.copy(noteDesigner = it) },
+                    state = noteDesigner,
                     label = { Text("Notes designer") },
                     placeholder = { Text("Original or romanised name") },
                     modifier = Modifier.fillMaxWidth().uiTag("filters", "note-designer"),
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                 )
             }
             item(key = "level-range") {
@@ -2564,8 +2551,6 @@ private fun FilterScreen(
                     minimum = minLevel,
                     maximum = maxLevel,
                     keyboardType = KeyboardType.Decimal,
-                    onMinimum = { minLevel = it },
-                    onMaximum = { maxLevel = it },
                 )
             }
             item(key = "bpm-range") {
@@ -2574,8 +2559,7 @@ private fun FilterScreen(
                     minimum = minBpm,
                     maximum = maxBpm,
                     keyboardType = KeyboardType.Number,
-                    onMinimum = { minBpm = it.filter(Char::isDigit) },
-                    onMaximum = { maxBpm = it.filter(Char::isDigit) },
+                    inputTransformation = DigitsOnly,
                 )
             }
             item(key = "constant-availability") {
@@ -2758,32 +2742,40 @@ private fun FilterPresetMenu(
     }
 }
 
+private val FiltersSaver = Saver<ChartFilters, String>(
+    save = { encodeFilters(it).toString() },
+    restore = { decodeFilters(JSONObject(it)) },
+)
+
+private val DigitsOnly = InputTransformation {
+    for (at in length - 1 downTo 0) if (!charAt(at).isDigit()) delete(at, at + 1)
+}
+
 @Composable
 private fun RangeFields(
     title: String,
-    minimum: String,
-    maximum: String,
+    minimum: TextFieldState,
+    maximum: TextFieldState,
     keyboardType: KeyboardType,
-    onMinimum: (String) -> Unit,
-    onMaximum: (String) -> Unit,
+    inputTransformation: InputTransformation? = null,
 ) {
     Column {
         Text(title, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = minimum,
-                onValueChange = onMinimum,
+                state = minimum,
+                inputTransformation = inputTransformation,
                 label = { Text("Min") },
                 modifier = Modifier.weight(1f).uiTag("filters", "range-min", title),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             )
             OutlinedTextField(
-                value = maximum,
-                onValueChange = onMaximum,
+                state = maximum,
+                inputTransformation = inputTransformation,
                 label = { Text("Max") },
                 modifier = Modifier.weight(1f).uiTag("filters", "range-max", title),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             )
         }
