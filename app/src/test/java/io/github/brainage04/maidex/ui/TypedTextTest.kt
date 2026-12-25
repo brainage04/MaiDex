@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import io.github.brainage04.maidex.MainActivity
 import org.junit.After
 import org.junit.Before
@@ -29,6 +31,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 private const val LOAD_TIMEOUT_MS = 60_000L
+private const val NOTHING_FOUND = "0 songs\n0 charts"
 
 /** Android closes an app in the background and starts it again, here on a phone turned sideways, with nothing but the state it saved. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +44,7 @@ class TypedTextTest {
 
     @Before
     fun open() {
+        if (!WorkManager.isInitialized()) WorkManager.initialize(RuntimeEnvironment.getApplication(), Configuration.Builder().build())
         activity = Robolectric.buildActivity(MainActivity::class.java).setup()
     }
 
@@ -74,12 +78,12 @@ class TypedTextTest {
     @Test
     fun theCatalogSearchComesBackAndStillFilters() {
         node("maidex.catalog.search").performTextInput("no such song")
-        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText("0 songs", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText(NOTHING_FOUND).fetchSemanticsNodes().isNotEmpty() }
         closeAndRestore()
         node("maidex.catalog.search").assertTextContains("no such song")
-        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText("0 songs", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText(NOTHING_FOUND).fetchSemanticsNodes().isNotEmpty() }
         node("maidex.catalog.empty-clear-search").performClick()
-        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText("0 songs", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText(NOTHING_FOUND).fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithText("no such song").assertCountEquals(0)
     }
 
