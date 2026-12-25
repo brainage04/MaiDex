@@ -18,12 +18,14 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import io.github.brainage04.maidex.MainActivity
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 private const val LOAD_TIMEOUT_MS = 60_000L
@@ -35,7 +37,12 @@ class TypedTextTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+    private lateinit var activity: ActivityController<MainActivity>
+
+    @Before
+    fun open() {
+        activity = Robolectric.buildActivity(MainActivity::class.java).setup()
+    }
 
     @After
     fun close() {
