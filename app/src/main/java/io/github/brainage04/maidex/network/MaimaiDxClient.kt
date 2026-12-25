@@ -195,29 +195,7 @@ class MaimaiDxClient(
             }
         }.awaitAll().flatten()
 
-        val scores = LinkedHashMap<String, UserScore>()
-        var unmatched = 0
-        rawScores.forEach { raw ->
-            val chart = lookup.find(raw.title, raw.type, raw.difficulty, raw.level)
-            if (chart == null) {
-                unmatched += 1
-            } else {
-                val score = UserScore(
-                    chartKey = chart.chartKey,
-                    achievement = raw.achievement,
-                    grade = Grade.fromAchievement(raw.achievement),
-                    comboMedal = raw.comboMedal,
-                    syncMedal = raw.syncMedal,
-                    dxScore = raw.dxScore,
-                    maxDxScore = raw.maxDxScore,
-                )
-                val existing = scores[chart.chartKey]
-                if (existing == null || score.achievement >= existing.achievement) {
-                    scores[chart.chartKey] = score
-                }
-            }
-        }
-        ScoreImportResult(scores.values.toList(), unmatched)
+        matchScores(rawScores, lookup)
     }
 
     private suspend fun loadRecentDetails(
@@ -420,7 +398,34 @@ data class AccountSyncResult(
     val circle: CircleData?,
 )
 
-private data class ScoreImportResult(
+/** The scores of the charts [lookup] knows, one per chart: the best achievement when DX NET lists a chart twice. */
+internal fun matchScores(rawScores: List<RawScore>, lookup: ChartLookup): ScoreImportResult {
+    val scores = LinkedHashMap<String, UserScore>()
+    var unmatched = 0
+    rawScores.forEach { raw ->
+        val chart = lookup.find(raw.title, raw.type, raw.difficulty, raw.level)
+        if (chart == null) {
+            unmatched += 1
+        } else {
+            val score = UserScore(
+                chartKey = chart.chartKey,
+                achievement = raw.achievement,
+                grade = Grade.fromAchievement(raw.achievement),
+                comboMedal = raw.comboMedal,
+                syncMedal = raw.syncMedal,
+                dxScore = raw.dxScore,
+                maxDxScore = raw.maxDxScore,
+            )
+            val existing = scores[chart.chartKey]
+            if (existing == null || score.achievement >= existing.achievement) {
+                scores[chart.chartKey] = score
+            }
+        }
+    }
+    return ScoreImportResult(scores.values.toList(), unmatched)
+}
+
+internal data class ScoreImportResult(
     val scores: List<UserScore>,
     val unmatched: Int,
 )
@@ -1280,7 +1285,7 @@ private fun difficultyLabel(value: String): String = when (value) {
     else -> value
 }
 
-private data class RawScore(
+internal data class RawScore(
     val title: String,
     val type: String,
     val difficulty: String,

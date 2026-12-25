@@ -3,9 +3,11 @@ package io.github.brainage04.maidex.network
 import io.github.brainage04.maidex.data.AccountRegion
 import io.github.brainage04.maidex.data.CirclePageInfo
 import io.github.brainage04.maidex.data.CirclePageType
+import io.github.brainage04.maidex.data.ComboMedal
 import io.github.brainage04.maidex.data.NoteCounts
 import io.github.brainage04.maidex.data.Regions
 import io.github.brainage04.maidex.data.SongChart
+import io.github.brainage04.maidex.data.SyncMedal
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -458,7 +460,37 @@ class MaimaiDxClientTest {
         assertEquals(null, ChartLookup(variants).find("Garakuta Doll Play", "utage", "utage", "*"))
     }
 
+    @Test
+    fun `a chart listed twice keeps its better score in either order`() {
+        val lookup = ChartLookup(listOf(testChart("PANDORA PARADOXXX", "std", "master", "14+")))
+        val scores = listOf(99.1234, 100.5678).map { rawScore("PANDORA PARADOXXX", it) }
+
+        for (order in listOf(scores, scores.reversed())) {
+            assertEquals(listOf(100.5678), matchScores(order, lookup).scores.map { it.achievement })
+        }
+    }
+
+    @Test
+    fun `a score of an unknown chart is counted and not saved`() {
+        val lookup = ChartLookup(listOf(testChart("PANDORA PARADOXXX", "std", "master", "14+")))
+        val result = matchScores(listOf(rawScore("PANDORA PARADOXXX", 99.0), rawScore("New song", 98.0)), lookup)
+
+        assertEquals(listOf("chart-1"), result.scores.map { it.chartKey })
+        assertEquals(1, result.unmatched)
+    }
 }
+
+private fun rawScore(title: String, achievement: Double) = RawScore(
+    title = title,
+    type = "std",
+    difficulty = "master",
+    level = "14+",
+    achievement = achievement,
+    comboMedal = ComboMedal.NONE,
+    syncMedal = SyncMedal.NONE,
+    dxScore = 0,
+    maxDxScore = 0,
+)
 
 private fun testChart(
     title: String,
