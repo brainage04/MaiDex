@@ -82,6 +82,11 @@ class TypedTextTest {
         closeAndRestore()
         node("maidex.catalog.search").assertTextContains("no such song")
         compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText(NOTHING_FOUND).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun clearSearchUnderNoResultsEmptiesTheField() {
+        node("maidex.catalog.search").performTextInput("no such song")
         node("maidex.catalog.empty-clear-search").performClick()
         compose.waitUntil(LOAD_TIMEOUT_MS) { compose.onAllNodesWithText(NOTHING_FOUND).fetchSemanticsNodes().isEmpty() }
         compose.onAllNodesWithText("no such song").assertCountEquals(0)
