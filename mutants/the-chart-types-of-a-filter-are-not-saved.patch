@@ -1,0 +1,12 @@
+diff --git a/app/src/main/java/io/github/brainage04/maidex/data/UserDataRepository.kt b/app/src/main/java/io/github/brainage04/maidex/data/UserDataRepository.kt
+index ca62f30..8234feb 100644
+--- a/app/src/main/java/io/github/brainage04/maidex/data/UserDataRepository.kt
++++ b/app/src/main/java/io/github/brainage04/maidex/data/UserDataRepository.kt
+@@ -549,7 +549,6 @@ internal fun encodeFilters(filters: ChartFilters): JSONObject = JSONObject().app
+     put("categories", JSONArray(filters.categories.toList()))
+     put("difficulties", JSONArray(filters.difficulties.toList()))
+     put("versions", JSONArray(filters.versions.toList()))
+-    put("types", JSONArray(filters.types.toList()))
+     put("showUtage", filters.showUtage)
+     put("regions", JSONArray(filters.regions.toList()))
+     filters.minLevel?.let { put("minLevel", it) }
