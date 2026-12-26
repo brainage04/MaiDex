@@ -6,6 +6,7 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.Properties
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
@@ -83,6 +84,10 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.testLogging.exceptionFormat = TestExceptionFormat.FULL }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -99,6 +104,12 @@ baselineProfile {
     dexLayoutOptimization = true
     saveInSrc = true
 }
+
+val checkTypedText by tasks.registering(Exec::class) {
+    description = "Fails when a text field would lose what was typed."
+    commandLine("python3", rootProject.file("check-typed-text.py"))
+}
+tasks.named("preBuild") { dependsOn(checkTypedText) }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
@@ -117,6 +128,9 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.ext.junit)

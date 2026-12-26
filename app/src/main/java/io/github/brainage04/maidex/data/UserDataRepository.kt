@@ -540,26 +540,27 @@ private fun encodeFilterPreset(preset: FilterPreset): JSONObject = JSONObject().
     put("name", preset.name)
     put("sort", preset.sort.name)
     put("sortOrder", preset.sortOrder.name)
-    put("filters", JSONObject().apply {
-        val filters = preset.filters
-        put("artist", filters.artist)
-        put("noteDesigner", filters.noteDesigner)
-        put("categories", JSONArray(filters.categories.toList()))
-        put("difficulties", JSONArray(filters.difficulties.toList()))
-        put("versions", JSONArray(filters.versions.toList()))
-        put("types", JSONArray(filters.types.toList()))
-        put("showUtage", filters.showUtage)
-        put("regions", JSONArray(filters.regions.toList()))
-        filters.minLevel?.let { put("minLevel", it) }
-        filters.maxLevel?.let { put("maxLevel", it) }
-        filters.minBpm?.let { put("minBpm", it) }
-        filters.maxBpm?.let { put("maxBpm", it) }
-        put("constantAvailability", filters.constantAvailability.name)
-        put("grades", JSONArray(filters.grades.map(Grade::name)))
-        put("comboMedals", JSONArray(filters.comboMedals.map(ComboMedal::name)))
-        put("syncMedals", JSONArray(filters.syncMedals.map(SyncMedal::name)))
-        put("scoredOnly", filters.scoredOnly)
-    })
+    put("filters", encodeFilters(preset.filters))
+}
+
+internal fun encodeFilters(filters: ChartFilters): JSONObject = JSONObject().apply {
+    put("artist", filters.artist)
+    put("noteDesigner", filters.noteDesigner)
+    put("categories", JSONArray(filters.categories.toList()))
+    put("difficulties", JSONArray(filters.difficulties.toList()))
+    put("versions", JSONArray(filters.versions.toList()))
+    put("types", JSONArray(filters.types.toList()))
+    put("showUtage", filters.showUtage)
+    put("regions", JSONArray(filters.regions.toList()))
+    filters.minLevel?.let { put("minLevel", it) }
+    filters.maxLevel?.let { put("maxLevel", it) }
+    filters.minBpm?.let { put("minBpm", it) }
+    filters.maxBpm?.let { put("maxBpm", it) }
+    put("constantAvailability", filters.constantAvailability.name)
+    put("grades", JSONArray(filters.grades.map(Grade::name)))
+    put("comboMedals", JSONArray(filters.comboMedals.map(ComboMedal::name)))
+    put("syncMedals", JSONArray(filters.syncMedals.map(SyncMedal::name)))
+    put("scoredOnly", filters.scoredOnly)
 }
 
 private fun decodeFilterPreset(root: JSONObject): FilterPreset? {
@@ -569,32 +570,34 @@ private fun decodeFilterPreset(root: JSONObject): FilterPreset? {
     return FilterPreset(
         id = id,
         name = name,
-        filters = ChartFilters(
-            artist = filters.optString("artist"),
-            noteDesigner = filters.optString("noteDesigner"),
-            categories = filters.optJSONArray("categories").strings().toSet(),
-            difficulties = filters.optJSONArray("difficulties").strings().toSet(),
-            versions = filters.optJSONArray("versions").strings().toSet(),
-            types = filters.optJSONArray("types").strings().toSet(),
-            showUtage = filters.optBoolean("showUtage", true),
-            regions = filters.optJSONArray("regions").strings().toSet(),
-            minLevel = filters.optionalDouble("minLevel"),
-            maxLevel = filters.optionalDouble("maxLevel"),
-            minBpm = filters.optionalInt("minBpm"),
-            maxBpm = filters.optionalInt("maxBpm"),
-            constantAvailability = enumValueOr(
-                filters.optString("constantAvailability"),
-                ConstantAvailability.BOTH,
-            ),
-            grades = filters.optJSONArray("grades").enumSet<Grade>(),
-            comboMedals = filters.optJSONArray("comboMedals").enumSet<ComboMedal>(),
-            syncMedals = filters.optJSONArray("syncMedals").enumSet<SyncMedal>(),
-            scoredOnly = filters.optBoolean("scoredOnly"),
-        ),
+        filters = decodeFilters(filters),
         sort = enumValueOr(root.optString("sort"), ChartSort.LEVEL),
         sortOrder = enumValueOr(root.optString("sortOrder"), SortOrder.DESCENDING),
     )
 }
+
+internal fun decodeFilters(filters: JSONObject): ChartFilters = ChartFilters(
+    artist = filters.optString("artist"),
+    noteDesigner = filters.optString("noteDesigner"),
+    categories = filters.optJSONArray("categories").strings().toSet(),
+    difficulties = filters.optJSONArray("difficulties").strings().toSet(),
+    versions = filters.optJSONArray("versions").strings().toSet(),
+    types = filters.optJSONArray("types").strings().toSet(),
+    showUtage = filters.optBoolean("showUtage", true),
+    regions = filters.optJSONArray("regions").strings().toSet(),
+    minLevel = filters.optionalDouble("minLevel"),
+    maxLevel = filters.optionalDouble("maxLevel"),
+    minBpm = filters.optionalInt("minBpm"),
+    maxBpm = filters.optionalInt("maxBpm"),
+    constantAvailability = enumValueOr(
+        filters.optString("constantAvailability"),
+        ConstantAvailability.BOTH,
+    ),
+    grades = filters.optJSONArray("grades").enumSet<Grade>(),
+    comboMedals = filters.optJSONArray("comboMedals").enumSet<ComboMedal>(),
+    syncMedals = filters.optJSONArray("syncMedals").enumSet<SyncMedal>(),
+    scoredOnly = filters.optBoolean("scoredOnly"),
+)
 
 private fun JSONObject.optionalDouble(key: String): Double? =
     if (has(key) && !isNull(key)) optDouble(key) else null

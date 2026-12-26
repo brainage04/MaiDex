@@ -19,9 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -31,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,7 +58,7 @@ internal fun AutoSignInCard(
     onEnabledChange: (Boolean) -> Unit,
     onForget: () -> Unit,
 ) {
-    var showCredentials by remember { mutableStateOf(false) }
+    var showCredentials by rememberSaveable { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
     val context = LocalContext.current
     // Action deferred until the notification-permission prompt is answered, so the first
@@ -183,9 +187,9 @@ private fun CredentialsDialog(
     onDismiss: () -> Unit,
     onSave: (String, String) -> Unit,
 ) {
-    var username by remember { mutableStateOf(initialUsername) }
-    var password by remember { mutableStateOf("") }
-    val valid = username.isNotBlank() && password.isNotEmpty()
+    val username = rememberTextFieldState(initialUsername)
+    val password = remember { TextFieldState() } // typed text: a password is never saved
+    val valid = username.text.isNotBlank() && password.text.isNotEmpty()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -211,21 +215,17 @@ private fun CredentialsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
+                    state = username,
                     label = { Text("SEGA ID") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
                         .uiTag("account", "sega-id"),
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = password,
                     label = { Text("Password") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -236,7 +236,7 @@ private fun CredentialsDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
                     TextButton(onClick = onDismiss, modifier = Modifier.uiTag("account", "credentials-cancel")) { Text("Cancel") }
-                    Button(onClick = { onSave(username, password) }, enabled = valid, modifier = Modifier.uiTag("account", "credentials-save")) { Text("Save and enable") }
+                    Button(onClick = { onSave(username.text.toString(), password.text.toString()) }, enabled = valid, modifier = Modifier.uiTag("account", "credentials-save")) { Text("Save and enable") }
                 }
             }
         }
