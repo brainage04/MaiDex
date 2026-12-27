@@ -7,6 +7,7 @@ import platform.Foundation.NSLocale
 import platform.Foundation.NSNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterDecimalStyle
+import platform.Foundation.numberOfMatchesInString
 
 internal actual fun decimal(value: Double, places: Int): String = checkNotNull(NSNumberFormatter().apply {
     locale = NSLocale(localeIdentifier = "en_US_POSIX")

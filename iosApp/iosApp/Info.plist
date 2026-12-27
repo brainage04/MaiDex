@@ -5,6 +5,6 @@
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <key>CFBundleDisplayName</key>
-    <string>Android App Template</string>
+    <string>$(PRODUCT_NAME)</string>
 </dict>
 </plist>

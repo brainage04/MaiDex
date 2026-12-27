@@ -25,7 +25,7 @@ internal fun runDesktopApp(os: String, exitLinux: (Int) -> Unit, runWindow: (exi
     if (linux) exitLinux(0)
 }
 
-// Skip native exit handlers to avoid the reported libGLX hang on X11.
+// Skip native exit handlers on X11: https://github.com/brainage04/AndroidAppTemplate/issues/4
 // https://man7.org/linux/man-pages/man2/_exit.2.html
 private fun exitLinux(status: Int) {
     val linker = Linker.nativeLinker()

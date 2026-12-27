@@ -1,0 +1,10 @@
+--- a/shared/build.gradle.kts
++++ b/shared/build.gradle.kts
+@@ -47,7 +47,6 @@
+         val desktopMain by getting {
+             dependsOn(offlineMain)
+             kotlin.srcDir("src/jvmMain/kotlin")
+-            dependencies { implementation(libs.kotlinx.coroutines.swing) }
+         }
+         iosMain { dependsOn(offlineMain) }
+         val desktopTest by getting {

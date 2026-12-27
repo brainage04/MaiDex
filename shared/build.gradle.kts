@@ -47,6 +47,7 @@ kotlin {
         val desktopMain by getting {
             dependsOn(offlineMain)
             kotlin.srcDir("src/jvmMain/kotlin")
+            dependencies { implementation(libs.kotlinx.coroutines.swing) }
         }
         iosMain { dependsOn(offlineMain) }
         val desktopTest by getting {
