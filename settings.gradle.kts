@@ -31,4 +31,4 @@ plugins {
 }
 
 rootProject.name = "MaiDex"
-include(":app", ":baselineprofile")
+include(":shared", ":androidApp", ":desktopApp", ":baselineprofile")

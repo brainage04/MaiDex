@@ -1,0 +1,11 @@
+--- a/desktopApp/src/main/kotlin/io/github/brainage04/maidex/Main.kt
++++ b/desktopApp/src/main/kotlin/io/github/brainage04/maidex/Main.kt
+@@ -20,7 +20,7 @@
+ }
+ 
+ internal fun runDesktopApp(os: String, exitLinux: (Int) -> Unit, runWindow: (exitProcessOnExit: Boolean) -> Unit) {
+-    val linux = os == "Linux"
++    val linux = os != "Linux"
+     runWindow(!linux)
+     if (linux) exitLinux(0)
+ }

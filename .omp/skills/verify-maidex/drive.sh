@@ -9,9 +9,9 @@ serial=emulator-$port
 image='system-images;android-35;google_apis;x86_64'
 boot_seconds=600
 memory_mb=2048
-adb_bin=$ANDROID_HOME/platform-tools/adb
+adb_bin=${EMULATOR_SDK:?Set EMULATOR_SDK to the API 35 emulator SDK}/platform-tools/adb
 adb() { "$adb_bin" -s "$serial" "$@"; }
-test -w /dev/kvm && test -f "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/system.img" || { echo 'Need KVM and API 35 Google APIs x86_64' >&2; exit 1; }
+test -w /dev/kvm && test -f "$EMULATOR_SDK/system-images/android-35/google_apis/x86_64/system.img" || { echo 'Need KVM and API 35 Google APIs x86_64' >&2; exit 1; }
 listeners=$(ss -H -ltn "sport = :$ANDROID_ADB_SERVER_PORT or sport = :$port or sport = :$((port+1))")
 [[ -z $listeners ]] || { echo "Android ports busy: $listeners" >&2; exit 1; }
 work=$(mktemp -d)
@@ -26,7 +26,8 @@ cleanup() {
     rm -rf -- "$work"
 }
 trap cleanup EXIT
-./gradlew --no-daemon :app:assembleDebug
+./gradlew --no-daemon :androidApp:assembleDebug
+export ANDROID_HOME=$EMULATOR_SDK ANDROID_SDK_ROOT=$EMULATOR_SDK
 "$adb_bin" start-server
 server=1
 printf 'no\n' | "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager create avd -n proof -k "$image" -d pixel_6
@@ -40,7 +41,7 @@ until [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; do
 done
 [[ $(adb shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]] || { echo 'Expected emulator' >&2; exit 1; }
 echo "$serial booted"
-adb install -t app/build/outputs/apk/debug/app-debug.apk
+adb install -t androidApp/build/outputs/apk/debug/androidApp-debug.apk
 adb shell cmd connectivity airplane-mode enable
 adb shell settings get global airplane_mode_on | tr -d '\r' | grep -Fx 1
 adb shell am start -W -n io.github.brainage04.maidex/.MainActivity

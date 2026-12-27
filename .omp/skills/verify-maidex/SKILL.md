@@ -13,12 +13,13 @@ Submit this block as a background Bash job with `timeout: 0`. The lock serialize
 
 ```bash
 set -eo pipefail
-sdk=/nix/store/2m33gqvrrsdv2m44x89wfds99ki9r3ib-androidsdk/libexec/android-sdk
+sdk=/nix/store/fav8mg3wyc475y075c8yk4ksw0xd3yr9-androidsdk/libexec/android-sdk
+emulator_sdk=/nix/store/2m33gqvrrsdv2m44x89wfds99ki9r3ib-androidsdk/libexec/android-sdk
 mkdir -p "$HOME/agent-work/MaiDex/verify"
 proof=$(mktemp -d -p "$HOME/agent-work/MaiDex/verify" android.XXXXXXXX)
 test ! -e build-proof
-setsid --fork --wait nomad-heavy --host thomas-server --mem 8G --env ANDROID_HOME="$sdk" --env ANDROID_SDK_ROOT="$sdk" \
-  --lock /tmp/rco-emulator.lock --cleanup --checkout "$PWD" --fetch build-proof -- \
+setsid --fork --wait nomad-heavy --host thomas-server --host-reason "API 35 emulator with KVM" --mem 8G --env EMULATOR_SDK="$emulator_sdk" --env ANDROID_HOME="$sdk" --env ANDROID_SDK_ROOT="$sdk" \
+  --lock /tmp/rco-emulator.lock --checkout "$PWD" --fetch build-proof -- \
   .omp/skills/verify-maidex/drive.sh |& tee "$proof/run.log"
 mv build-proof "$proof/frames"
 ```
