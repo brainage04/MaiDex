@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "io.github.brainage04.maidex.baselineprofile"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         minSdk = 28
@@ -13,7 +13,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    targetProjectPath = ":app"
+    targetProjectPath = ":androidApp"
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
     compileOptions {

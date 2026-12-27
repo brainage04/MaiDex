@@ -1,0 +1,11 @@
+--- a/shared/src/commonMain/kotlin/io/github/brainage04/maidex/data/CatalogSnapshot.kt
++++ b/shared/src/commonMain/kotlin/io/github/brainage04/maidex/data/CatalogSnapshot.kt
+@@ -78,7 +78,7 @@
+             noteDesigner = noteDesigner,
+             noteDesignerRomanized = noteDesignerRomanized,
+             noteCounts = NoteCounts(
+-                tap = nullableInt(21),
++                tap = nullableInt(22),
+                 hold = nullableInt(22),
+                 slide = nullableInt(23),
+                 touch = nullableInt(24),

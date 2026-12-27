@@ -267,7 +267,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("app/src/main/assets/catalog.db"),
+        default=Path("androidApp/src/main/assets/catalog.db"),
     )
     parser.add_argument(
         "--aliases",

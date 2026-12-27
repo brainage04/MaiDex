@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Rebuilds app/src/main/assets/jackets/<hash>.webp: one 160x160 thumbnail per distinct jacket URL in the bundled catalog.
-# Needs sqlite3, curl and an ffmpeg with libwebp. Re-run after refreshing app/src/main/assets/catalog.db.
+# Rebuilds androidApp/src/main/assets/jackets/<hash>.webp: one 160x160 thumbnail per distinct jacket URL in the bundled catalog.
+# Needs sqlite3, curl and an ffmpeg with libwebp. Re-run after refreshing androidApp/src/main/assets/catalog.db.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-out="$root/app/src/main/assets/jackets"
+out="$root/androidApp/src/main/assets/jackets"
 size=160
 quality=65
 parallel=16
 mkdir -p "$out"
-sqlite3 "$root/app/src/main/assets/catalog.db" "select distinct image_url from songs where image_url != ''" |
+sqlite3 "$root/androidApp/src/main/assets/catalog.db" "select distinct image_url from songs where image_url != ''" |
   xargs -P "$parallel" -I{} bash -c '
     url=$1; out=$2; size=$3; quality=$4
     name=$(basename "$url" .png)
