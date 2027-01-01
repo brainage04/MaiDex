@@ -154,6 +154,7 @@ import io.github.brainage04.maidex.data.SortOrder
 import io.github.brainage04.maidex.data.SyncMedal
 import io.github.brainage04.maidex.data.UserScore
 import io.github.brainage04.maidex.data.normalizeSearch
+import io.github.brainage04.maidex.data.parseFilterValue
 import kotlinx.coroutines.launch
 
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -2105,8 +2106,8 @@ private fun FilterScreen(
             search = filters.search,
             artist = artist.text.toString(),
             noteDesigner = noteDesigner.text.toString(),
-            minLevel = minLevel.text.toString().toDoubleOrNull(),
-            maxLevel = maxLevel.text.toString().toDoubleOrNull(),
+            minLevel = parseFilterValue(minLevel.text.toString()),
+            maxLevel = parseFilterValue(maxLevel.text.toString()),
             minBpm = minBpm.text.toString().toIntOrNull(),
             maxBpm = maxBpm.text.toString().toIntOrNull(),
         )

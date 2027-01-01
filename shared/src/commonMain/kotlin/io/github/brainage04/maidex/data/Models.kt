@@ -143,6 +143,10 @@ data class FilterOptions(
     val regions: List<String> = listOf("jp", "intl", "usa", "cn"),
 )
 
+/** A level or constant typed into a filter field; NaN and infinities are not filter values. */
+internal fun parseFilterValue(text: String): Double? =
+    text.toDoubleOrNull()?.takeIf(Double::isFinite)
+
 data class ChartFilters(
     val search: String = "",
     val artist: String = "",
