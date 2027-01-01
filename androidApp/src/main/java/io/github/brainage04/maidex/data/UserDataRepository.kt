@@ -552,8 +552,8 @@ internal fun encodeFilters(filters: ChartFilters): JSONObject = JSONObject().app
     put("types", JSONArray(filters.types.toList()))
     put("showUtage", filters.showUtage)
     put("regions", JSONArray(filters.regions.toList()))
-    filters.minLevel?.let { put("minLevel", it) }
-    filters.maxLevel?.let { put("maxLevel", it) }
+    filters.minLevel?.takeIf(Double::isFinite)?.let { put("minLevel", it) }
+    filters.maxLevel?.takeIf(Double::isFinite)?.let { put("maxLevel", it) }
     filters.minBpm?.let { put("minBpm", it) }
     filters.maxBpm?.let { put("maxBpm", it) }
     put("constantAvailability", filters.constantAvailability.name)
@@ -600,7 +600,7 @@ internal fun decodeFilters(filters: JSONObject): ChartFilters = ChartFilters(
 )
 
 private fun JSONObject.optionalDouble(key: String): Double? =
-    if (has(key) && !isNull(key)) optDouble(key) else null
+    if (has(key) && !isNull(key)) optDouble(key).takeIf(Double::isFinite) else null
 
 private inline fun <reified T : Enum<T>> JSONArray?.enumSet(): Set<T> =
     strings().mapNotNull { value ->
