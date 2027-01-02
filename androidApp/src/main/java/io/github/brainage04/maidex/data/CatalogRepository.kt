@@ -10,6 +10,7 @@ import android.util.JsonToken
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -44,7 +45,6 @@ class CatalogRepository(private val context: Context) {
             // catalog, the offline fallback, and forget the source ETag so the next hourly check
             // downloads the published catalog again instead of answering "not modified".
             databaseFile.delete()
-            updatePreferences.edit().remove(PREF_SOURCE_ETAG).apply()
             ensureDatabase()
             readSnapshot()
         }
@@ -65,7 +65,8 @@ class CatalogRepository(private val context: Context) {
         }
     }
 
-    fun refreshFromSource(): Boolean {
+    // Work replacement can overlap an uncancellable HTTP read. Keep load() available during it.
+    fun refreshFromSource(): Boolean = synchronized(REFRESH_LOCK) {
         synchronized(CATALOG_LOCK) { ensureDatabase() }
         val sourceFile = File(databaseFile.parentFile, "${databaseFile.name}.source.tmp")
         val rebuiltFile = File(databaseFile.parentFile, "${databaseFile.name}.refresh.tmp")
@@ -82,7 +83,7 @@ class CatalogRepository(private val context: Context) {
                 updatePreferences.edit()
                     .putLong(PREF_LAST_CHECKED_AT, System.currentTimeMillis())
                     .apply()
-                if (response.code == 304) return false
+                if (response.code == 304) return@use false
                 check(response.isSuccessful) {
                     "Catalog source returned HTTP ${response.code}"
                 }
@@ -99,11 +100,11 @@ class CatalogRepository(private val context: Context) {
                 synchronized(CATALOG_LOCK) {
                     rebuildDatabase(sourceFile, rebuiltFile, response.header("Last-Modified"))
                     replaceDatabase(rebuiltFile)
+                    updatePreferences.edit()
+                        .putString(PREF_SOURCE_ETAG, response.header("ETag").orEmpty())
+                        .apply()
                 }
-                updatePreferences.edit()
-                    .putString(PREF_SOURCE_ETAG, response.header("ETag").orEmpty())
-                    .apply()
-                return true
+                true
             }
         } finally {
             sourceFile.delete()
@@ -528,6 +529,8 @@ class CatalogRepository(private val context: Context) {
     }
     private fun ensureDatabase() {
         if (databaseFile.exists() && databaseFile.length() > 0L) return
+        // An upgrade, deletion or repair installs the bundle, not the last downloaded source.
+        updatePreferences.edit().remove(PREF_SOURCE_ETAG).apply()
         val temporary = File(databaseFile.parentFile, "${databaseFile.name}.tmp")
         context.assets.open("catalog.db").use { input ->
             temporary.outputStream().use { output -> input.copyTo(output) }
@@ -562,22 +565,27 @@ class CatalogRepository(private val context: Context) {
 
     private fun loadInfo(database: SQLiteDatabase): CatalogInfo = CatalogInfo(
         updateTime = metadata(database, "catalog_update_time"),
-        songCount = metadata(database, "song_count").toInt(),
-        chartCount = metadata(database, "chart_count").toInt(),
+        songCount = metadataCount(database, "song_count"),
+        chartCount = metadataCount(database, "chart_count"),
         sourceUrl = metadata(database, "source_url"),
         lastCheckedAt = updatePreferences.getLong(PREF_LAST_CHECKED_AT, 0L),
     )
 
-    private fun metadataArray(database: SQLiteDatabase, key: String, field: String): List<String> {
+    private fun metadataCount(database: SQLiteDatabase, key: String): Int =
+        metadata(database, key).toIntOrNull() ?: throw SQLiteException("Invalid catalog count: $key")
+
+    private fun metadataArray(database: SQLiteDatabase, key: String, field: String): List<String> = try {
         val array = JSONArray(metadata(database, key))
-        return buildList(array.length()) {
+        buildList(array.length()) {
             repeat(array.length()) { index -> add(array.getJSONObject(index).getString(field)) }
         }
+    } catch (e: JSONException) {
+        throw SQLiteException("Invalid catalog metadata: $key", e)
     }
 
     private fun metadata(database: SQLiteDatabase, key: String): String =
         database.rawQuery("SELECT value FROM metadata WHERE key = ?", arrayOf(key)).use { cursor ->
-            check(cursor.moveToFirst()) { "Missing catalog metadata: $key" }
+            if (!cursor.moveToFirst()) throw SQLiteException("Missing catalog metadata: $key")
             cursor.getString(0)
         }
 
@@ -589,6 +597,7 @@ class CatalogRepository(private val context: Context) {
 
         const val MAX_SOURCE_BYTES = 32L * 1024L * 1024L
         val CATALOG_LOCK = Any()
+        val REFRESH_LOCK = Any()
     }
 }
 private data class SongEnrichment(

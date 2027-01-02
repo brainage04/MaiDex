@@ -69,6 +69,16 @@ class GuideSearchTest {
     }
 
     @Test
+    fun `class battle search finds romanised boss titles with a chart type suffix`() {
+        val romanized = mapOf("六兆年と一夜物語" to "Rokuchounen to ichiya monogatari")
+
+        assertEquals(
+            listOf("class-universe", "class-splash"),
+            filterUnlockGuideEntries(classBattles, "rokuchounen", romanized).map { it.id },
+        )
+    }
+
+    @Test
     fun `unmatched query returns nothing`() {
         assertTrue(filterUnlockGuideEntries(chihos, "zzzz no such song", emptyMap()).isEmpty())
     }
@@ -134,6 +144,44 @@ class GuideSearchTest {
         assertEquals(dx, open("Grip & Break down !!(DX)"))
         assertEquals(dx, open("Grip & Break down !!"))
         assertEquals(std, open("Grip & Break down !! (STD)", mapOf(dx.chartKey to score(dx.chartKey))))
+    }
+
+    @Test
+    fun `guide song chart falls back to the chart with the highest effective level`() {
+        val displayHigher = chart(
+            "Song",
+            type = "std",
+            difficulty = "expert",
+            key = "song|std|expert",
+            level = "14",
+        )
+        val constantHigher = chart(
+            "Song",
+            key = "song|dx|expert",
+            difficulty = "expert",
+            level = "13+",
+            constant = 14.2,
+        )
+
+        assertEquals(
+            constantHigher,
+            guideSongChart("Song", listOf(displayHigher, constantHigher), emptyMap()),
+        )
+    }
+
+    @Test
+    fun `a class boss never gets the best score of a different level or type`() {
+        val std = chart("Song", type = "std", level = "14+")
+        val dx = chart("Song", type = "dx", level = "14+")
+        val index = GuideChartIndex(listOf(std, dx))
+        val scores = mapOf(dx.chartKey to score(dx.chartKey))
+        fun best(title: String, level: String): UserScore? {
+            val opened = guideSongChart(title, index[title], scores, level)
+            return milestoneScore(opened, level, scores)
+        }
+        assertNull(best("Song", "14"))
+        assertNull(best("Song (STD)", "14+"))
+        assertEquals(scores.getValue(dx.chartKey), best("Song（dx）", "１４＋"))
     }
 
     @Test

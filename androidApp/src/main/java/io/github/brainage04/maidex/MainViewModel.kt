@@ -20,6 +20,7 @@ import io.github.brainage04.maidex.data.ThemeMode
 import io.github.brainage04.maidex.network.DX_NET_MAINTENANCE_MESSAGE
 import io.github.brainage04.maidex.network.MaimaiDxClient
 import io.github.brainage04.maidex.tracking.CircleTrackingScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -135,11 +136,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (importStatus.value is ImportStatus.Running) return
         viewModelScope.launch {
             importStatus.value = ImportStatus.Running("Starting import…")
+            val version = userRepository.beginAccountRequest()
             runCatching {
                 val result = dxClient.import(region, charts) { message ->
                     importStatus.value = ImportStatus.Running(message)
                 }
-                val cachedProfile = withContext(Dispatchers.IO) { userRepository.saveImport(result) }
+                val cachedProfile = withContext(Dispatchers.IO) { userRepository.saveImport(result, version) }
                 result.copy(profile = cachedProfile)
             }.onSuccess { result ->
                 scores.value = result.scores.associateBy(UserScore::chartKey)
@@ -153,6 +155,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     unmatched = result.unmatchedCharts,
                 )
             }.onFailure { failure ->
+                if (failure is CancellationException) throw failure
                 importStatus.value = ImportStatus.Failure(
                     failure.message ?: "Unable to import DX NET data",
                 )

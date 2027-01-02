@@ -131,6 +131,10 @@ data class SongChart(
     val effectiveLevel: Double?
         get() = constant ?: levelValue
 
+    /** Older charts have no per-chart version and were introduced with their song's version. */
+    val effectiveChartVersion: String?
+        get() = chartVersion?.takeIf(String::isNotBlank) ?: songVersion.takeIf(String::isNotBlank)
+
     val titleMeaning: String
         get() = TitleMeaningMetadata.forSong(sourceSongId)
 }
@@ -146,6 +150,10 @@ data class FilterOptions(
 /** A level or constant typed into a filter field; NaN and infinities are not filter values. */
 internal fun parseFilterValue(text: String): Double? =
     text.toDoubleOrNull()?.takeIf(Double::isFinite)
+
+/** Level keys distinguish 13 from 13+ and 13? while ignoring width and whitespace. */
+internal fun normalizeLevelKey(level: String): String =
+    normalizeWidth(level).filterNot(Char::isWhitespace).lowercase()
 
 data class ChartFilters(
     val search: String = "",

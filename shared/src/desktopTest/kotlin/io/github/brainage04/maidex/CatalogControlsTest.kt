@@ -64,6 +64,33 @@ class CatalogControlsTest {
     }
 
     @Test
+    fun `version filter falls back to song version for legacy charts`() {
+        val legacy = chart(10, "Legacy", 13.0, songVersion = "Old", chartVersion = null)
+        val reprint = chart(11, "Reprint", 13.0, songVersion = "Old", chartVersion = "New")
+
+        assertEquals(
+            listOf("Legacy"),
+            filterAndSort(
+                listOf(legacy, reprint),
+                ChartFilters(versions = setOf("Old")),
+                ChartSort.TITLE,
+                SortOrder.ASCENDING,
+                emptyMap(),
+            ).map(SongChart::title),
+        )
+        assertEquals(
+            listOf("Reprint"),
+            filterAndSort(
+                listOf(legacy, reprint),
+                ChartFilters(versions = setOf("New")),
+                ChartSort.TITLE,
+                SortOrder.ASCENDING,
+                emptyMap(),
+            ).map(SongChart::title),
+        )
+    }
+
+    @Test
     fun `UTAGE visibility toggle excludes every UTAGE chart`() {
         assertEquals(
             listOf("Known high", "Known low", "Unknown"),
@@ -208,6 +235,8 @@ class CatalogControlsTest {
         constant: Double?,
         levelValue: Double? = constant,
         type: String = "dx",
+        songVersion: String = "Version",
+        chartVersion: String? = "Version",
     ) = SongChart(
         id = id,
         chartKey = title,
@@ -220,7 +249,7 @@ class CatalogControlsTest {
         artistRomanized = "Artist",
         bpm = 120,
         imageUrl = "",
-        songVersion = "Version",
+        songVersion = songVersion,
         releaseDate = "2026-01-01",
         comment = null,
         type = type,
@@ -232,7 +261,7 @@ class CatalogControlsTest {
         noteDesignerRomanized = "",
         noteCounts = NoteCounts(null, null, null, null, null, null),
         regions = Regions(jp = true, international = true, usa = false, china = false),
-        chartVersion = "Version",
+        chartVersion = chartVersion,
         isSpecial = type == "utage",
     )
 }
