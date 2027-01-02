@@ -62,7 +62,7 @@ object RatingCalculator {
             } else {
                 chartRating(chart, score)
             } ?: return@mapNotNull null
-            RatingEntry(rating, chart.chartVersion in newVersions)
+            RatingEntry(rating, chart.effectiveChartVersion in newVersions)
         }.toList()
         return entries.asSequence()
             .filter(RatingEntry::isNew)

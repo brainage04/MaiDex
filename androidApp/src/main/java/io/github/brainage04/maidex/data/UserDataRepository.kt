@@ -9,6 +9,14 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.cancellation.CancellationException
+
+// The activity and both workers create separate repositories for the same app-private files.
+private val presetLock = Any()
+private val accountWriteLock = Any()
+private val requestSequence = AtomicLong()
+private var minimumRequest = 0L
 
 class UserDataRepository(context: Context) {
     private val helper = UserDatabase(context)
@@ -136,22 +144,17 @@ class UserDataRepository(context: Context) {
             .mapNotNull(::decodeFilterPreset)
     }.getOrDefault(emptyList())
 
-    fun saveFilterPreset(preset: FilterPreset) {
-        val updated = loadFilterPresets().filterNot { it.id == preset.id } + preset.copy(isBuiltIn = false)
-        filterPreferences.edit()
-            .putString("presets", JSONArray().apply {
-                updated.forEach { put(encodeFilterPreset(it)) }
-            }.toString())
-            .apply()
-    }
+    fun saveFilterPreset(preset: FilterPreset) = updatePresets(preset.id, preset.copy(isBuiltIn = false))
 
-    fun deleteFilterPreset(id: String) {
-        val updated = loadFilterPresets().filterNot { it.id == id }
-        filterPreferences.edit()
-            .putString("presets", JSONArray().apply {
-                updated.forEach { put(encodeFilterPreset(it)) }
-            }.toString())
-            .apply()
+    fun deleteFilterPreset(id: String) = updatePresets(id, null)
+
+    private fun updatePresets(id: String, replacement: FilterPreset?) = synchronized(presetLock) {
+        val presets = JSONArray()
+        for (preset in loadFilterPresets()) {
+            if (preset.id != id) presets.put(encodeFilterPreset(preset))
+        }
+        if (replacement != null) presets.put(encodeFilterPreset(replacement))
+        filterPreferences.edit().putString("presets", presets.toString()).apply()
     }
     fun loadTrackingSettings(): TrackingSettings = TrackingSettings(
         lastAttemptAt = preferences.getLong("tracking_last_attempt_at", 0L),
@@ -159,8 +162,16 @@ class UserDataRepository(context: Context) {
         lastError = preferences.getString("tracking_last_error", "").orEmpty(),
     )
 
-    fun saveImport(result: ImportResult): PlayerProfile {
-        val profile = profileAssetCache.cache(mergeProgress(result.profile))
+    /** The activity and workers can finish in any order. Only in-process requests survive to publish. */
+    fun beginAccountRequest(): Long = requestSequence.incrementAndGet()
+
+    private inline fun <T> publish(version: Long, write: () -> T): T = synchronized(accountWriteLock) {
+        if (version < minimumRequest) throw CancellationException("A newer import or account removal superseded this request")
+        write()
+    }
+
+    fun saveImport(result: ImportResult, version: Long): PlayerProfile = publish(version) {
+        val profile = updatedProfile(result.profile)
         helper.writableDatabase.transaction {
             delete("scores", null, null)
             result.scores.forEach { score ->
@@ -195,45 +206,51 @@ class UserDataRepository(context: Context) {
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
             }
-            saveTrackingRows(profile, result.circle)
+            saveTrackingRows(result.profile, result.circle)
         }
         saveProfile(profile)
         recordTrackingSuccess()
-        return profile
+        minimumRequest = version
+        profile
     }
 
-    fun saveTrackingSnapshot(profile: PlayerProfile, circle: CircleData?): PlayerProfile {
-        val cachedProfile = profileAssetCache.cache(mergeProgress(profile))
+    fun saveTrackingSnapshot(profile: PlayerProfile, circle: CircleData?, version: Long): PlayerProfile = publish(version) {
+        val latest = updatedProfile(profile)
         helper.writableDatabase.transaction {
-            saveTrackingRows(cachedProfile, circle)
+            saveTrackingRows(profile, circle)
         }
-        saveProfile(cachedProfile)
-        return cachedProfile
+        saveProfile(latest)
+        recordTrackingSuccess()
+        latest
     }
 
-    private fun mergeProgress(profile: PlayerProfile): PlayerProfile {
-        val existing = loadProfile()
-        return profile.copy(
-            completedChihoNames = existing
-                ?.completedChihoNames
-                .orEmpty() + profile.completedChihoNames,
+    private fun updatedProfile(profile: PlayerProfile): PlayerProfile {
+        val existing = loadProfile()?.takeIf { it.region == profile.region }
+        if (existing != null && existing.importedAt > profile.importedAt) {
+            return existing.copy(
+                completedChihoNames = existing.completedChihoNames + profile.completedChihoNames,
+                friendClass = existing.friendClass.ifBlank { profile.friendClass },
+            )
+        }
+        return profileAssetCache.cache(profile.copy(
+            completedChihoNames = existing?.completedChihoNames.orEmpty() + profile.completedChihoNames,
             friendClass = profile.friendClass.ifBlank { existing?.friendClass.orEmpty() },
-        )
+        ))
     }
 
 
-    fun recordTrackingAttempt(at: Long = System.currentTimeMillis()) {
+    fun recordTrackingAttempt(version: Long, at: Long = System.currentTimeMillis()) = publish(version) {
         preferences.edit().putLong("tracking_last_attempt_at", at).apply()
     }
 
-    fun recordTrackingSuccess(at: Long = System.currentTimeMillis()) {
+    private fun recordTrackingSuccess(at: Long = System.currentTimeMillis()) {
         preferences.edit()
             .putLong("tracking_last_success_at", at)
             .putString("tracking_last_error", "")
             .apply()
     }
 
-    fun recordTrackingFailure(message: String) {
+    fun recordTrackingFailure(version: Long, message: String) = publish(version) {
         preferences.edit().putString("tracking_last_error", message).apply()
     }
 
@@ -262,7 +279,8 @@ class UserDataRepository(context: Context) {
         editor.apply()
     }
 
-    fun clear() {
+    fun clear() = synchronized(accountWriteLock) {
+        minimumRequest = requestSequence.incrementAndGet()
         helper.writableDatabase.transaction {
             delete("scores", null, null)
             delete("play_details", null, null)
@@ -346,46 +364,37 @@ private inline fun SQLiteDatabase.transaction(block: SQLiteDatabase.() -> Unit) 
     }
 }
 
+// API 26 predates SQLite UPSERT. Keep the comparison inside the caller's write transaction.
+private fun SQLiteDatabase.saveLatest(table: String, values: ContentValues, vararg keys: String) {
+    val where = keys.joinToString(" AND ") { "$it = ?" }
+    val arguments = Array(keys.size + 1) { i -> values.getAsString(keys.getOrElse(i) { "captured_at" }) }
+    val newer = rawQuery("SELECT 1 FROM $table WHERE $where AND captured_at > ?", arguments).use { it.moveToFirst() }
+    if (!newer) insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+}
+
 private fun SQLiteDatabase.saveTrackingRows(profile: PlayerProfile, circle: CircleData?) {
     circle?.let { value ->
         val json = encodeCircle(value)
-        insertWithOnConflict(
-            "circle_months",
-            null,
-            ContentValues().apply {
-                put("month", value.month)
-                put("circle_key", value.key)
-                put("captured_at", value.importedAt)
-                put("data_json", json)
-            },
-            SQLiteDatabase.CONFLICT_REPLACE,
-        )
-        insertWithOnConflict(
-            "circle_snapshots",
-            null,
-            ContentValues().apply {
-                put("day", dayOf(value.importedAt))
-                put("circle_key", value.key)
-                put("captured_at", value.importedAt)
-                put("data_json", json)
-            },
-            SQLiteDatabase.CONFLICT_REPLACE,
-        )
+        val values = ContentValues().apply {
+            put("month", value.month)
+            put("circle_key", value.key)
+            put("captured_at", value.importedAt)
+            put("data_json", json)
+        }
+        saveLatest("circle_months", values, "month", "circle_key")
+        values.remove("month")
+        values.put("day", dayOf(value.importedAt))
+        saveLatest("circle_snapshots", values, "day", "circle_key")
     }
     val currentVersionCount = profile.currentVersionPlayCount
     val totalCount = profile.totalPlayCount
     if (currentVersionCount != null && totalCount != null) {
-        insertWithOnConflict(
-            "play_count_snapshots",
-            null,
-            ContentValues().apply {
-                put("day", dayOf(profile.importedAt))
-                put("captured_at", profile.importedAt)
-                put("current_version_count", currentVersionCount)
-                put("total_count", totalCount)
-            },
-            SQLiteDatabase.CONFLICT_REPLACE,
-        )
+        saveLatest("play_count_snapshots", ContentValues().apply {
+            put("day", dayOf(profile.importedAt))
+            put("captured_at", profile.importedAt)
+            put("current_version_count", currentVersionCount)
+            put("total_count", totalCount)
+        }, "day")
     }
 }
 

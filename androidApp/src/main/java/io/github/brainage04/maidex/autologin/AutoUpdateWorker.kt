@@ -39,13 +39,14 @@ class AutoUpdateWorker(
         val notifier = AutoUpdateNotifier(applicationContext)
         return try {
             val users = UserDataRepository(applicationContext)
+            val version = users.beginAccountRequest()
             val region = withContext(Dispatchers.IO) { users.loadProfile()?.region }
                 ?: AccountRegion.INTERNATIONAL
             val client = MaimaiDxClient(withContext(Dispatchers.Main) { CookieManager.getInstance() })
             val refresh = DxNetRefresh { accountRegion, onProgress ->
                 val charts = withContext(Dispatchers.IO) { CatalogRepository(applicationContext).load().charts }
                 val result = client.import(accountRegion, charts, onProgress)
-                withContext(Dispatchers.IO) { users.saveImport(result) }
+                withContext(Dispatchers.IO) { users.saveImport(result, version) }
                 RefreshResult(
                     summary = "Updated ${result.scores.size} scores and ${result.playDetails.size} recent plays",
                     scores = result.scores.size,

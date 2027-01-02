@@ -23,6 +23,7 @@ class ChartReader {
 
     fun read(row: ChartRow): SongChart = with(row) {
         val sourceSongId = getString(2)
+        val songVersion = getString(11)
         val title = getString(4)
         val titleRomanized = getString(5)
         val titleAliases = getString(6)
@@ -67,7 +68,7 @@ class ChartReader {
             artistRomanized = artistRomanized,
             bpm = nullableInt(9),
             imageUrl = getString(10),
-            songVersion = getString(11),
+            songVersion = songVersion,
             releaseDate = nullableString(12),
             comment = nullableString(13),
             type = getString(14),
@@ -91,7 +92,8 @@ class ChartReader {
                 usa = getInt(29) == 1,
                 china = getInt(30) == 1,
             ),
-            chartVersion = nullableString(31),
+            chartVersion = nullableString(31)?.takeIf(String::isNotBlank)
+                ?: songVersion.takeIf(String::isNotBlank),
             isSpecial = getInt(32) == 1,
             unlockInfo = UnlockMetadata.forSong(sourceSongId),
             searchableText = songSearch.searchableText + designerSearchableText,

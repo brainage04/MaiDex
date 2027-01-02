@@ -7,6 +7,7 @@ import io.github.brainage04.maidex.data.DanCourseMetadata
 import io.github.brainage04.maidex.data.SongChart
 import io.github.brainage04.maidex.data.UnlockGuideEntry
 import io.github.brainage04.maidex.data.UserScore
+import io.github.brainage04.maidex.data.normalizeLevelKey
 import io.github.brainage04.maidex.data.normalizeSearch
 
 /**
@@ -28,11 +29,11 @@ internal fun filterUnlockGuideEntries(
             add(entry.titleRomanized)
             entry.songs.forEach { song ->
                 add(song.title)
-                add(romanizedTitles[song.title].orEmpty())
+                add(romanizedTitles.guideRomanization(song.title))
             }
             milestones.forEach { milestone ->
                 add(milestone.songTitle)
-                add(romanizedTitles[milestone.songTitle].orEmpty())
+                add(romanizedTitles.guideRomanization(milestone.songTitle))
             }
         }
         haystack.any { normalizeSearch(it).contains(normalized) }
@@ -84,8 +85,9 @@ internal fun guideSongChart(
     }
     if (songCharts.isEmpty()) return null
     if (level != null) {
+        val requestedLevel = normalizeLevelKey(level)
         songCharts
-            .filter { it.level == level }
+            .filter { chart -> chart.level?.let { normalizeLevelKey(it) } == requestedLevel }
             .maxWithOrNull(compareBy({ scores[it.chartKey]?.achievement ?: -1.0 }, { it.type == "dx" }))
             ?.let { return it }
     }
@@ -96,7 +98,7 @@ internal fun guideSongChart(
     return songCharts
         .filter { it.difficulty == "master" }
         .maxByOrNull { if (it.type == "dx") 1 else 0 }
-        ?: songCharts.maxByOrNull { it.levelValue ?: 0.0 }
+        ?: songCharts.maxByOrNull { it.effectiveLevel ?: 0.0 }
 }
 
 /** The charts [guideSongChart] can pick from for a guide title, found without walking the whole catalog. */
@@ -110,7 +112,16 @@ internal class GuideChartIndex(charts: List<SongChart>) {
 }
 
 /** A guide names the chart type of a boss song that has both, as in "Grip & Break down !! (STD)". */
-private val chartTypeSuffix = Regex("""\s*\((STD|DX)\)$""")
+private val chartTypeSuffix = Regex("""\s*[（(]\s*(STD|DX)\s*[)）]\s*$""", RegexOption.IGNORE_CASE)
+
+internal fun Map<String, String>.guideRomanization(title: String): String =
+    this[title] ?: this[title.replace(chartTypeSuffix, "")].orEmpty()
+
+/** The guide can still open a related chart when the historical level no longer exists. Its score is not the boss's. */
+internal fun milestoneScore(chart: SongChart?, level: String, scores: Map<String, UserScore>): UserScore? {
+    val chartLevel = chart?.level ?: return null
+    return if (normalizeLevelKey(chartLevel) == normalizeLevelKey(level)) scores[chart.chartKey] else null
+}
 
 private fun guideChartType(songTitle: String): String? =
     chartTypeSuffix.find(songTitle)?.groupValues?.get(1)?.lowercase()

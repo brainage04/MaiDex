@@ -18,7 +18,9 @@ import io.github.brainage04.maidex.data.UserScore
 import io.github.brainage04.maidex.rating.RatingCalculator
 import io.github.brainage04.maidex.data.normalizeSearch
 import io.github.brainage04.maidex.data.builtInFilterPresets
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 import io.github.brainage04.maidex.data.CatalogSnapshot
 import kotlinx.coroutines.CancellationException
@@ -49,6 +53,8 @@ class CatalogController(
     private val sorting = MutableStateFlow(Sorting())
     private val error = MutableStateFlow<String?>(null)
     private val customFilterPresets = MutableStateFlow<List<FilterPreset>>(emptyList())
+    private val presetOperations = Mutex()
+    private var loadJob: Job? = null
 
     fun setPresets(values: List<FilterPreset>) {
         customFilterPresets.value = values
@@ -131,9 +137,9 @@ class CatalogController(
     init { loadCatalog() }
 
     fun loadCatalog() {
-        if (snapshot.value != null) return
+        if (snapshot.value != null || loadJob?.isActive == true) return
         error.value = null
-        scope.launch {
+        loadJob = scope.launch {
             try {
                 snapshot.value = load()
             } catch (cancelled: CancellationException) {
@@ -161,21 +167,25 @@ class CatalogController(
     ) {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) return
-        scope.launch {
-            val preset = FilterPreset(
-                id = Uuid.random().toString(),
-                name = trimmedName,
-                filters = value.copy(search = ""),
-                sort = sort,
-                sortOrder = sortOrder,
-            )
-            customFilterPresets.value = presets?.save(preset) ?: (customFilterPresets.value + preset)
+        val preset = FilterPreset(
+            id = Uuid.random().toString(),
+            name = trimmedName,
+            filters = value.snapshotForPreset(),
+            sort = sort,
+            sortOrder = sortOrder,
+        )
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            presetOperations.withLock {
+                customFilterPresets.value = presets?.save(preset) ?: (customFilterPresets.value + preset)
+            }
         }
     }
 
     fun deleteFilterPreset(id: String) {
-        scope.launch {
-            customFilterPresets.value = presets?.delete(id) ?: customFilterPresets.value.filterNot { it.id == id }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            presetOperations.withLock {
+                customFilterPresets.value = presets?.delete(id) ?: customFilterPresets.value.filterNot { it.id == id }
+            }
         }
     }
 
@@ -246,6 +256,18 @@ sealed interface ImportStatus {
 }
 
 
+private fun ChartFilters.snapshotForPreset(): ChartFilters = copy(
+    search = "",
+    categories = categories.toSet(),
+    difficulties = difficulties.toSet(),
+    versions = versions.toSet(),
+    types = types.toSet(),
+    regions = regions.toSet(),
+    grades = grades.toSet(),
+    comboMedals = comboMedals.toSet(),
+    syncMedals = syncMedals.toSet(),
+)
+
 internal fun filterAndSort(
     charts: List<SongChart>,
     filters: ChartFilters,
@@ -263,7 +285,7 @@ internal fun filterAndSort(
             (designer.isEmpty() || chart.designerSearchText.contains(designer)) &&
             (filters.categories.isEmpty() || chart.category in filters.categories) &&
             (filters.difficulties.isEmpty() || chart.difficulty in filters.difficulties) &&
-            (filters.versions.isEmpty() || chart.chartVersion in filters.versions) &&
+            (filters.versions.isEmpty() || chart.effectiveChartVersion in filters.versions) &&
             (filters.types.isEmpty() || chart.type in filters.types) &&
             (filters.showUtage || chart.type != "utage") &&
             (filters.regions.isEmpty() || chart.regions.matchesAny(filters.regions)) &&

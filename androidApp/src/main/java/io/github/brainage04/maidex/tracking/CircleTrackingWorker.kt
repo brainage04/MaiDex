@@ -34,15 +34,15 @@ class CircleTrackingWorker(
 ) : CoroutineWorker(appContext, parameters) {
     override suspend fun doWork(): Result {
         val repository = UserDataRepository(applicationContext)
+        val version = repository.beginAccountRequest()
         val profile = withContext(Dispatchers.IO) { repository.loadProfile() }
             ?: return Result.success()
-        repository.recordTrackingAttempt()
+        withContext(Dispatchers.IO) { repository.recordTrackingAttempt(version) }
         val client = MaimaiDxClient(withContext(Dispatchers.Main) { CookieManager.getInstance() })
         val sync = DxNetRefresh { region, _ ->
             val snapshot = client.syncAccount(region)
             withContext(Dispatchers.IO) {
-                repository.saveTrackingSnapshot(snapshot.profile, snapshot.circle)
-                repository.recordTrackingSuccess()
+                repository.saveTrackingSnapshot(snapshot.profile, snapshot.circle, version)
             }
             RefreshResult("Signed in again and refreshed circle and play-count data")
         }
@@ -62,7 +62,7 @@ class CircleTrackingWorker(
                     region = profile.region,
                     sync = sync,
                     runner = runner,
-                    recordFailure = repository::recordTrackingFailure,
+                    recordFailure = { repository.recordTrackingFailure(version, it) },
                     runAttemptCount = runAttemptCount,
                 )
             ) {

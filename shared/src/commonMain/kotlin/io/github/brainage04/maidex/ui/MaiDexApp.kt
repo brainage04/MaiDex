@@ -1003,7 +1003,7 @@ private fun ChartCard(
                 Spacer(Modifier.weight(1f))
                 Text(
                     listOfNotNull(
-                        chart.chartVersion,
+                        chart.effectiveChartVersion,
                         chart.bpm?.let { "$it BPM" },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
@@ -1617,23 +1617,14 @@ private fun UnlockGuideScreen(
         charts.asSequence().associate { it.sourceSongId to it.titleRomanized }
     }
     val guideCharts = remember(charts) { GuideChartIndex(charts) }
-    val (bestScoresBySong, bestScoresBySongAndLevel) = remember(charts, scores) {
-        val bySong = mutableMapOf<String, UserScore>()
-        val bySongAndLevel = mutableMapOf<String, UserScore>()
-        charts.forEach { chart ->
-            val score = scores[chart.chartKey] ?: return@forEach
-            setOf(chart.sourceSongId, chart.title).forEach { title ->
-                val songKey = unlockProgressSongKey(title)
-                if ((bySong[songKey]?.achievement ?: -1.0) < score.achievement) {
-                    bySong[songKey] = score
-                }
-                val milestoneKey = classBattleScoreKey(title, chart.level.orEmpty())
-                if ((bySongAndLevel[milestoneKey]?.achievement ?: -1.0) < score.achievement) {
-                    bySongAndLevel[milestoneKey] = score
-                }
+    val playedSongs = remember(charts, scores) {
+        buildSet {
+            for (chart in charts) {
+                if (chart.chartKey !in scores) continue
+                add(unlockProgressSongKey(chart.sourceSongId))
+                add(unlockProgressSongKey(chart.title))
             }
         }
-        bySong to bySongAndLevel
     }
     val entries = UnlockMetadata.guideEntries.filter { it.section == section }
     val orderedEntries = if (initialEntry != null) {
@@ -1646,8 +1637,8 @@ private fun UnlockGuideScreen(
     val visibleEntries = filterUnlockGuideEntries(orderedEntries, query, romanizedTitles)
     val currentClassVersion = ClassBattleMetadata.byVersion.keys.firstOrNull()
     val isChiho = section == UnlockGuideSection.CHIHOS
-    val chartFor: (String, String?) -> SongChart? = { title, level ->
-        guideSongChart(title, guideCharts[title], scores, level)
+    val chartFor: (String, String?) -> SongChart? = remember(guideCharts, scores) {
+        { title, level -> guideSongChart(title, guideCharts[title], scores, level) }
     }
 
     SecondaryScreen(
@@ -1711,8 +1702,8 @@ private fun UnlockGuideScreen(
                     isCurrentClassVersion = entry.title == currentClassVersion,
                     query = query,
                     romanizedTitles = romanizedTitles,
-                    bestScoresBySong = bestScoresBySong,
-                    bestScoresBySongAndLevel = bestScoresBySongAndLevel,
+                    playedSongs = playedSongs,
+                    scores = scores,
                     profile = profile,
                     chartFor = chartFor,
                     onChart = onChart,
@@ -1748,8 +1739,8 @@ private fun UnlockGuideEntryCard(
     isCurrentClassVersion: Boolean,
     query: String,
     romanizedTitles: Map<String, String>,
-    bestScoresBySong: Map<String, UserScore>,
-    bestScoresBySongAndLevel: Map<String, UserScore>,
+    playedSongs: Set<String>,
+    scores: Map<String, UserScore>,
     profile: PlayerProfile?,
     chartFor: (String, String?) -> SongChart?,
     onChart: (SongChart) -> Unit,
@@ -1762,7 +1753,7 @@ private fun UnlockGuideEntryCard(
     val normalizedQuery = normalizeSearch(query)
     val milestoneMatch = normalizedQuery.isNotEmpty() && milestones.any { milestone ->
         normalizeSearch(milestone.songTitle).contains(normalizedQuery) ||
-            normalizeSearch(romanizedTitles[milestone.songTitle].orEmpty()).contains(normalizedQuery)
+            normalizeSearch(romanizedTitles.guideRomanization(milestone.songTitle)).contains(normalizedQuery)
     }
     LaunchedEffect(milestoneMatch) {
         if (milestoneMatch) showMilestones = true
@@ -1773,18 +1764,20 @@ private fun UnlockGuideEntryCard(
         completedNames = profile?.completedChihoNames.orEmpty(),
     )
     val playedUnlockSongs = entry.songs.count { song ->
-        bestScoresBySong[unlockProgressSongKey(song.title)] != null
+        unlockProgressSongKey(song.title) in playedSongs
     }
     val clearedClasses = if (isCurrentClassVersion) {
         classBattleClearedCount(milestones, profile?.friendClass.orEmpty())
     } else {
         0
     }
-    val milestoneScores = milestones.count { milestone ->
-        bestScoresBySongAndLevel[
-            classBattleScoreKey(milestone.songTitle, milestone.level)
-        ] != null || bestScoresBySong[unlockProgressSongKey(milestone.songTitle)] != null
+    val milestoneCharts = remember(milestones, chartFor) {
+        milestones.map { chartFor(it.songTitle, it.level) }
     }
+    val milestoneBests = remember(milestoneCharts, milestones, scores) {
+        milestones.mapIndexed { i, milestone -> milestoneScore(milestoneCharts[i], milestone.level, scores) }
+    }
+    val milestoneScores = milestoneBests.count { it != null }
     val allClassesCleared = isCurrentClassVersion && clearedClasses == milestones.size && milestones.isNotEmpty()
 
     Surface(
@@ -1895,9 +1888,9 @@ private fun UnlockGuideEntryCard(
             }
             Spacer(Modifier.height(4.dp))
             entry.songs.forEach { song ->
-                val played = bestScoresBySong[unlockProgressSongKey(song.title)] != null
+                val played = unlockProgressSongKey(song.title) in playedSongs
                 GuideSongRow(
-                    title = titleWithRomanization(song.title, romanizedTitles[song.title].orEmpty()),
+                    title = titleWithRomanization(song.title, romanizedTitles.guideRomanization(song.title)),
                     detail = listOfNotNull(
                         song.requirement.takeIf(String::isNotBlank),
                         "Played".takeIf { played },
@@ -1925,16 +1918,14 @@ private fun UnlockGuideEntryCard(
                         milestones.forEachIndexed { index, milestone ->
                             ClassBattleMilestoneRow(
                                 milestone = milestone,
-                                score = bestScoresBySongAndLevel[
-                                    classBattleScoreKey(milestone.songTitle, milestone.level)
-                                ] ?: bestScoresBySong[unlockProgressSongKey(milestone.songTitle)],
+                                score = milestoneBests[index],
                                 cleared = isCurrentClassVersion && index < clearedClasses,
                                 // Without an imported class there is no current one to highlight.
                                 current = isCurrentClassVersion &&
                                     !profile?.friendClass.isNullOrBlank() &&
                                     index == clearedClasses &&
                                     !profile?.friendClass.equals("LEGEND", ignoreCase = true),
-                                chart = chartFor(milestone.songTitle, milestone.level),
+                                chart = milestoneCharts[index],
                                 onChart = onChart,
                             )
                         }
@@ -2582,7 +2573,7 @@ private fun ChartDetailScreen(
                 )
                 Text(chart.displayType)
             }
-            DetailRow("Chart version", chart.chartVersion.orEmpty())
+            DetailRow("Chart version", chart.effectiveChartVersion.orEmpty())
             DetailRow(
                 "Notes designer",
                 titleWithRomanization(chart.noteDesigner.orEmpty(), chart.noteDesignerRomanized),
@@ -2734,10 +2725,6 @@ private fun unlockProgressSongKey(value: String): String =
         .removeSuffix("dx")
         .removeSuffix("std")
 
-private fun classBattleScoreKey(
-    title: String,
-    level: String,
-): String = "${unlockProgressSongKey(title)}|${normalizeSearch(level)}"
 
 internal fun classBattleClearedCount(
     milestones: List<ClassBattleMilestone>,

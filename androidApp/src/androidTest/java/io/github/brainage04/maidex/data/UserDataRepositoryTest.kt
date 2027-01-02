@@ -23,6 +23,7 @@ class UserDataRepositoryTest {
                 html = """<html><head><link rel="stylesheet" href="https://maimaidx-eng.com/maimai-mobile/css/common.css"></head><body><div class="circle_profile_circle_name">Example &amp; Circle</div></body></html>""",
             )
             repository.saveTrackingSnapshot(
+                version = repository.beginAccountRequest(),
                 profile = progressProfile(),
                 circle = CircleData(month = "2026-08", name = "Example Circle", pages = listOf(page)),
             )
@@ -78,6 +79,7 @@ class UserDataRepositoryTest {
         repository.clear()
         try {
             repository.saveTrackingSnapshot(
+                version = repository.beginAccountRequest(),
                 profile = progressProfile(
                     completedChihos = setOf("トリコロちほー"),
                     friendClass = "S5",
@@ -85,6 +87,7 @@ class UserDataRepositoryTest {
                 circle = null,
             )
             repository.saveTrackingSnapshot(
+                version = repository.beginAccountRequest(),
                 profile = progressProfile(),
                 circle = null,
             )
@@ -93,6 +96,7 @@ class UserDataRepositoryTest {
             assertEquals("S5", repository.loadProfile()?.friendClass)
 
             repository.saveTrackingSnapshot(
+                version = repository.beginAccountRequest(),
                 profile = progressProfile(
                     completedChihos = setOf("オンゲキちほー9"),
                     friendClass = "SS1",
@@ -168,6 +172,7 @@ class UserDataRepositoryTest {
         totalPlayCount: Int,
     ) {
         repository.saveTrackingSnapshot(
+            version = repository.beginAccountRequest(),
             profile = PlayerProfile(
                 name = "Player",
                 officialRating = 16_000,
